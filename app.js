@@ -80,6 +80,7 @@
   ];
 
   function leagueIndexAt(v) {
+    v = Number(v) || 0; // NaN/строки/undefined → 0, всегда валидная лига
     let idx = 0;
     for (let i = 0; i < LEAGUES.length; i++) {
       if (v >= LEAGUES[i].min) idx = i;
@@ -125,6 +126,7 @@
     energy: 500,
     upgrades: {},
     tasksDone: {},
+    daily: { lastClaim: 0, streak: 0 }, // lastClaim — ms epoch, источник истины: Supabase
     referrals: 0,
     lastSeen: Date.now(),
     totalTaps: 0,
@@ -231,38 +233,109 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  function yesterdayKey() {
-    const d = new Date(Date.now() - 86400000);
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-
-  // ---------- Ежедневный бонус (серия дней) ----------
-  const DAILY_KEY = 'dt_daily_bonus';
+  // ---------- Ежедневный бонус (серия дней, серверный кулдаун 24ч) ----------
   const DAILY_REWARDS = [250, 500, 1000, 2000, 3500];
+  const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+  const DAILY_STREAK_WINDOW_MS = 36 * 60 * 60 * 1000; // стрик живёт, если клеймить не реже чем раз в 36ч
 
-  function dailyState() {
-    try {
-      const d = JSON.parse(localStorage.getItem(DAILY_KEY));
-      if (d && d.last) return { last: d.last, streak: d.streak || 0 };
-    } catch (e) {}
-    return { last: '', streak: 0 };
-  }
-  function dailyNext() {
-    const d = dailyState();
-    if (d.last === todayKey()) {
-      return { streak: d.streak, reward: DAILY_REWARDS[Math.min(d.streak, 5) - 1], done: true };
-    }
-    const streak = d.last === yesterdayKey() ? d.streak + 1 : 1;
-    return { streak, reward: DAILY_REWARDS[Math.min(streak, 5) - 1], done: false };
+  function dailyInfo() {
+    const last = state.daily.lastClaim || 0;
+    const now = Date.now();
+    const streak = state.daily.streak || 0;
+    const nextStreak = (last && now - last < DAILY_STREAK_WINDOW_MS) ? streak + 1 : 1;
+    const reward = DAILY_REWARDS[Math.min(nextStreak, 5) - 1];
+    const locked = !!(last && now < last + DAILY_COOLDOWN_MS);
+    return { locked, nextClaimAt: last ? last + DAILY_COOLDOWN_MS : 0, streak, nextStreak, reward };
   }
   function dailyDesc() {
-    const d = dailyNext();
-    if (d.done) return 'Серия: ' + d.streak + ' дн. • сегодня уже получено';
-    return 'День ' + d.streak + ' серии • +' + d.reward;
+    const d = dailyInfo();
+    return 'День ' + d.nextStreak + ' серии • +' + d.reward;
   }
   function isTaskDone(task) {
-    if (task.daily) return dailyState().last === todayKey();
+    if (task.daily) return dailyInfo().locked;
     return !!state.tasksDone[task.id];
+  }
+
+  function fmtCountdown(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    const p = (x) => (x < 10 ? '0' : '') + x;
+    return p(h) + ':' + p(m) + ':' + p(ss);
+  }
+
+  function updateDailyTimer() {
+    const t = $('dailyTimer');
+    if (!t) return;
+    const d = dailyInfo();
+    if (!d.locked) { renderTasks(); return; }
+    t.textContent = fmtCountdown(d.nextClaimAt - Date.now());
+  }
+  setInterval(updateDailyTimer, 1000);
+
+  function showToast(msg) {
+    let t = $('toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'toast';
+      t.className = 'toast';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._hideTimer);
+    t._hideTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function notifyDaily(reward, streak) {
+    const msg = '🎁 Получено +' + fmt(reward) + ' за День ' + streak + '!';
+    if (tg && tg.showPopup) tg.showPopup({ message: msg });
+    else showToast(msg);
+  }
+
+  let dailyBusy = false;
+  async function claimDaily(btn) {
+    const info = dailyInfo();
+    if (info.locked || dailyBusy) return;
+    if (btn) btn.disabled = true;
+    dailyBusy = true;
+    try {
+      if (sb && tgId != null) {
+        const { data, error } = await sb.rpc('claim_daily_reward', { p_user_id: tgId });
+        if (error) throw error;
+        if (data && data.ok) {
+          if (typeof data.new_balance === 'number') state.balance = data.new_balance;
+          state.daily.streak = data.streak || info.nextStreak;
+          state.daily.lastClaim = Date.now();
+          save();
+          renderAll();
+          notifyDaily(data.reward || info.reward, state.daily.streak);
+          return;
+        }
+        if (data && data.next_claim_at) {
+          state.daily.lastClaim = new Date(data.next_claim_at).getTime() - DAILY_COOLDOWN_MS;
+          if (typeof data.streak === 'number') state.daily.streak = data.streak;
+          renderAll();
+          showToast(data.error || 'Награда уже получена — подожди');
+          return;
+        }
+        showToast((data && data.error) || 'Не удалось получить награду');
+        if (btn) btn.disabled = false;
+        return;
+      }
+      // Офлайн-режим (нет Supabase): локальный кулдаун 24ч
+      state.balance += info.reward;
+      state.daily.streak = info.nextStreak;
+      state.daily.lastClaim = Date.now();
+      save();
+      renderAll();
+      notifyDaily(info.reward, info.nextStreak);
+    } catch (e) {
+      console.error('[daily] claim failed', e);
+      showToast('Ошибка сервера — попробуй позже');
+      if (btn) btn.disabled = false;
+    } finally {
+      dailyBusy = false;
+    }
   }
 
   function save() {
@@ -342,6 +415,9 @@
       if ((state.upgrades.regen || 0) > 5) state.upgrades.regen = 5; // кап регенерации
       if (typeof data.referrals_count === 'number') state.referrals = data.referrals_count;
       if (data.last_seen) state.lastSeen = new Date(data.last_seen).getTime();
+      // Серверный дейли-статус (колонки могут отсутствовать — тогда остаётся локальный)
+      if (data.last_daily_claim) state.daily.lastClaim = new Date(data.last_daily_claim).getTime();
+      if (typeof data.daily_streak === 'number') state.daily.streak = data.daily_streak;
     } catch (e) { console.warn('[supabase] init failed', e); }
   }
 
@@ -369,8 +445,18 @@
           referrals: data.referrals || 0,
           lastSeen: data.lastSeen || Date.now(),
           totalTaps: data.totalTaps || 0,
+          daily: data.daily || { lastClaim: 0, streak: 0 },
         });
         if ((state.upgrades.regen || 0) > 5) state.upgrades.regen = 5;
+        // Миграция старого локального дейли-ключа: если сегодня уже забирали — блокируем на 24ч
+        if (!state.daily.lastClaim) {
+          try {
+            const dd = JSON.parse(localStorage.getItem('dt_daily_bonus'));
+            if (dd && dd.last === todayKey()) {
+              state.daily = { lastClaim: Date.now(), streak: dd.streak || 1 };
+            }
+          } catch (e) {}
+        }
       }
     } catch (e) {}
   }
@@ -572,8 +658,21 @@
       const done = isTaskDone(task);
       if (!done) pending++;
 
-      const rew = task.daily ? dailyNext().reward : task.reward;
+      const dinfo = task.daily ? dailyInfo() : null;
+      const rew = task.daily ? dinfo.reward : task.reward;
       const dsc = task.daily ? dailyDesc() : task.desc;
+
+      let actionHtml;
+      if (task.daily) {
+        actionHtml = done
+          ? '<button class="btn buy-btn" disabled id="dailyClaimBtn">⏳ <span id="dailyTimer">--:--:--</span></button>'
+          : '<button class="btn buy-btn" id="dailyClaimBtn">ВЗЯТЬ</button>';
+      } else {
+        actionHtml = done
+          ? '<span class="task-done">✓ ГОТОВО</span>'
+          : '<button class="btn buy-btn">ВЗЯТЬ</button>';
+      }
+
       const card = document.createElement('div');
       card.className = 'card';
       card.innerHTML =
@@ -584,13 +683,12 @@
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' +
           '<span class="task-reward">+' + curItem() + ' ' + rew + '</span>' +
-          (done
-            ? '<span class="task-done">✓ ГОТОВО</span>'
-            : '<button class="btn buy-btn">ВЗЯТЬ</button>') +
+          actionHtml +
         '</div>';
 
       if (!done) {
-        card.querySelector('button').addEventListener('click', () => doTask(task));
+        const btn = card.querySelector('button');
+        btn.addEventListener('click', () => doTask(task, btn));
       }
       list.appendChild(card);
     }
@@ -600,16 +698,11 @@
     else badge.classList.add('hidden');
   }
 
-  function doTask(task) {
+  function doTask(task, btn) {
     if (task.type === 'instant') {
-      if (task.daily) {
-        const info = dailyNext();
-        state.balance += info.reward;
-        try { localStorage.setItem(DAILY_KEY, JSON.stringify({ last: todayKey(), streak: info.streak })); } catch (e) {}
-      } else {
-        state.balance += task.reward;
-        state.tasksDone[task.id] = Date.now();
-      }
+      if (task.daily) { claimDaily(btn); return; }
+      state.balance += task.reward;
+      state.tasksDone[task.id] = Date.now();
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       save();
       renderAll();
@@ -645,17 +738,22 @@
     }
     list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Загрузка...</div></div></div>';
     try {
-      const base = () => sb.from('players').gt('balance', 0)
-        .order('balance', { ascending: false }).limit(10);
-      let { data, error } = await base().select('tg_id, first_name, username, balance, photo_url');
+      // ВАЖНО: .select() должен идти первым — фильтры доступны только после него
+      const COLS = 'tg_id, first_name, username, balance, photo_url';
+      const COLS_NO_PHOTO = 'tg_id, first_name, username, balance';
+      const query = (cols) => sb.from('players').select(cols)
+        .gt('balance', 0).order('balance', { ascending: false }).limit(10);
+
+      let { data, error } = await query(COLS);
       if (error) {
         console.error('[supabase] leaderboard:', error);
         // Колонки photo_url может не быть — повторяем без неё
-        ({ data, error } = await base().select('tg_id, first_name, username, balance'));
+        ({ data, error } = await query(COLS_NO_PHOTO));
       }
       if (error) {
         console.error('[supabase] leaderboard retry:', error);
-        throw error;
+        list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">⚠️ Не удалось загрузить топ — попробуй позже</div></div></div>';
+        return;
       }
 
       list.innerHTML = '';
