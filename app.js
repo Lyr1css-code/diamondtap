@@ -311,6 +311,7 @@
           if (typeof data.new_balance === 'number') state.balance = data.new_balance;
           state.daily.streak = data.streak || info.nextStreak;
           state.daily.lastClaim = Date.now();
+          logLocalTx('daily', 'Ежедневная награда — День ' + state.daily.streak, data.reward || info.reward);
           save();
           renderAll();
           notifyDaily(data.reward || info.reward, state.daily.streak);
@@ -331,6 +332,7 @@
       state.balance += info.reward;
       state.daily.streak = info.nextStreak;
       state.daily.lastClaim = Date.now();
+      logLocalTx('daily', 'Ежедневная награда — День ' + info.nextStreak, info.reward);
       save();
       renderAll();
       notifyDaily(info.reward, info.nextStreak);
@@ -644,6 +646,7 @@
         }
         state.balance -= c;
         state.upgrades[def.id] = lvl + 1;
+        logLocalTx('upgrade', 'Улучшение: ' + def.title + ' → ур. ' + (lvl + 1), -c);
         if (state.energy > maxEnergy()) state.energy = maxEnergy();
         if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
         save();
@@ -822,6 +825,7 @@
         btn.addEventListener('click', () => {
           state.balance += tier.reward;
           state.tasksDone['invite_' + tier.count] = true;
+          logLocalTx('referral', 'Награда за ' + tier.count + ' друзей', tier.reward);
           if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
           save();
           renderAll();
@@ -861,6 +865,172 @@
       loadLeaderboard();
       if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
     });
+  }
+
+  // ---------- История операций ----------
+  const LOCAL_HIST_KEY = 'mineTapLocalHistory';
+  const HIST_TYPES = {
+    transfer_in: '📥', transfer_out: '📤',
+    check_create: '🎟️', check_claim: '🎟️', check_cancel: '🎟️',
+    daily: '🎁', referral: '🎁', upgrade: '⚒️',
+  };
+
+  function logLocalTx(type, title, amount) {
+    try {
+      const list = JSON.parse(localStorage.getItem(LOCAL_HIST_KEY)) || [];
+      list.unshift({ type, title, amount, created_at: new Date().toISOString(), local: true });
+      localStorage.setItem(LOCAL_HIST_KEY, JSON.stringify(list.slice(0, 100)));
+    } catch (e) {}
+  }
+  function localHistory() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_HIST_KEY)) || []; } catch (e) { return []; }
+  }
+
+  let histFilter = 'all';
+  let histRows = [];
+
+  function txIcon(type) { return HIST_TYPES[type] || '📒'; }
+  function txTitle(t) { return t.title || t.description || t.type || 'Операция'; }
+
+  function fmtTxDate(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    const p = (x) => String(x).padStart(2, '0');
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function histPass(t) {
+    const amt = Number(t.amount) || 0;
+    const type = String(t.type || '');
+    if (histFilter === 'in') return amt > 0;
+    if (histFilter === 'out') return amt < 0;
+    if (histFilter === 'transfer') return type === 'transfer_in' || type === 'transfer_out';
+    if (histFilter === 'check') return type.indexOf('check_') === 0;
+    return true;
+  }
+
+  async function loadHistory() {
+    const list = $('txList');
+    list.innerHTML = '<div class="card-desc" style="text-align:center;padding:16px">Загрузка...</div>';
+    histRows = localHistory().slice();
+    if (sb && tgId != null) {
+      try {
+        const { data, error } = await sb.from('transactions')
+          .select('*').eq('user_id', tgId)
+          .order('created_at', { ascending: false }).limit(50);
+        if (error) console.error('[supabase] history:', error);
+        else if (data) histRows = histRows.concat(data);
+      } catch (e) { console.error('[supabase] history failed', e); }
+    }
+    histRows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = $('txList');
+    const rows = histRows.filter(histPass).slice(0, 50);
+    list.innerHTML = '';
+    if (!rows.length) {
+      list.innerHTML = '<div class="card-desc" style="text-align:center;padding:16px">Операций пока нет</div>';
+      return;
+    }
+    for (const t of rows) {
+      const amt = Number(t.amount) || 0;
+      const row = document.createElement('div');
+      row.className = 'tx-row';
+      row.innerHTML =
+        '<span class="tx-icon">' + txIcon(t.type) + '</span>' +
+        '<div class="tx-info">' +
+          '<div class="tx-title">' + escapeHtml(txTitle(t)) + '</div>' +
+          '<div class="tx-date">' + fmtTxDate(t.created_at) + '</div>' +
+        '</div>' +
+        '<span class="tx-amount ' + (amt >= 0 ? 'pos' : 'neg') + '">' + (amt >= 0 ? '+' : '') + fmt(amt) + '</span>';
+      list.appendChild(row);
+    }
+  }
+
+  function openHistory() {
+    $('historyModal').classList.remove('hidden');
+    loadHistory();
+  }
+  function closeHistory() { $('historyModal').classList.add('hidden'); }
+
+  // ---------- Перевод по @username ----------
+  let transferBusy = false;
+  async function sendTransfer() {
+    if (transferBusy) return;
+    const username = ($('transferUser').value || '').trim().replace(/^@+/, '');
+    const amount = Math.floor(Number($('transferAmount').value) || 0);
+    if (!username) { showToast('Введи @username получателя'); return; }
+    if (amount <= 0) { showToast('Сумма должна быть больше 0'); return; }
+    if (!sb || tgId == null) { showToast('Облако недоступно'); return; }
+    if (amount > state.balance) { showToast('Недостаточно ресурсов'); return; }
+
+    transferBusy = true;
+    const btn = $('btnTransfer');
+    btn.disabled = true;
+    try {
+      const { data, error } = await sb.rpc('transfer_by_username', {
+        p_sender_id: tgId,
+        p_username: username,
+        p_amount: amount,
+      });
+      if (error) throw error;
+      if (data && data.ok) {
+        if (typeof data.new_balance === 'number') state.balance = data.new_balance;
+        else state.balance -= amount;
+        logLocalTx('transfer_out', 'Перевод @' + username, -amount);
+        // Уведомление получателю через бота — фоном, не блокируем UI
+        fetch(SUPABASE_URL + '/functions/v1/telegram-bot', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({
+            action: 'notify_transfer',
+            recipient_id: data.recipient_id,
+            amount: amount,
+            sender_name: data.sender_name || playerName,
+          }),
+        }).catch(() => {});
+        save();
+        renderAll();
+        showToast('📤 Перевод отправлен: ' + fmt(amount));
+        $('transferAmount').value = '';
+        if (!$('historyModal').classList.contains('hidden')) loadHistory();
+      } else {
+        showToast((data && data.error) || 'Перевод не удался');
+      }
+    } catch (e) {
+      console.error('[transfer] failed', e);
+      showToast('Ошибка перевода — попробуй позже');
+    } finally {
+      transferBusy = false;
+      btn.disabled = false;
+    }
+  }
+
+  function setupHistory() {
+    $('btnHistory').addEventListener('click', () => {
+      openHistory();
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+    });
+    $('btnHistClose').addEventListener('click', closeHistory);
+    $('historyModal').addEventListener('click', (e) => {
+      if (e.target === $('historyModal')) closeHistory();
+    });
+    document.querySelectorAll('.hist-filter').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.hist-filter').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        histFilter = b.dataset.f;
+        renderHistory();
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      });
+    });
+    $('btnTransfer').addEventListener('click', sendTransfer);
   }
 
   // ---------- Subscription gate ----------
@@ -1004,6 +1174,7 @@
   setupFriends();
   setupSound();
   setupGate();
+  setupHistory();
 
   // Ждём профиль из облака (макс. 8 сек), затем офлайн-доход и старт
   Promise.race([initCloud(), new Promise((r) => setTimeout(r, 8000))]).then(() => {

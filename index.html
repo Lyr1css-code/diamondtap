@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -25,6 +25,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" id="btnHistory" title="История">📜</button>
       <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
       <div class="balance-pill">
         <img class="cur-icon" id="curIconTop" src="assets/items/coal.png" alt="">
@@ -103,6 +104,14 @@
         <button class="btn btn-neon" id="btnInvite">✈️ Поделиться в Telegram</button>
       </div>
     </div>
+
+    <div class="ref-card">
+      <p class="ref-desc">💸 <b>Перевод шахтёру</b> — отправь ресурсы другу по @username</p>
+      <input class="tx-input" id="transferUser" type="text" placeholder="@username" autocomplete="off" autocapitalize="off">
+      <input class="tx-input" id="transferAmount" type="number" placeholder="Сумма" inputmode="numeric" min="1">
+      <button class="btn btn-neon btn-block" id="btnTransfer" style="margin-top:10px">📤 ОТПРАВИТЬ</button>
+    </div>
+
     <h3 class="sub-title">Награды за друзей</h3>
     <div class="cards" id="inviteList"></div>
 
@@ -142,6 +151,22 @@
   </div>
 </div>
 
+<!-- Модалка истории операций -->
+<div class="modal hidden" id="historyModal">
+  <div class="modal-card hist-card">
+    <h3>📜 ИСТОРИЯ ОПЕРАЦИЙ</h3>
+    <div class="hist-filters" id="histFilters">
+      <button class="hist-filter active" data-f="all">Все</button>
+      <button class="hist-filter" data-f="in">➕ Пополнения</button>
+      <button class="hist-filter" data-f="out">➖ Списания</button>
+      <button class="hist-filter" data-f="transfer">💸 Переводы</button>
+      <button class="hist-filter" data-f="check">🎟️ Чеки</button>
+    </div>
+    <div class="tx-list" id="txList"></div>
+    <button class="btn btn-neon btn-block" id="btnHistClose" style="margin-top:12px">ЗАКРЫТЬ</button>
+  </div>
+</div>
+
 <!-- Модалка подписки на канал -->
 <div class="modal hidden" id="subGate">
   <div class="modal-card">
@@ -153,6 +178,6 @@
   </div>
 </div>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
