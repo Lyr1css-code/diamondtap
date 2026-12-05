@@ -26,6 +26,7 @@
   const SUPABASE_URL = 'https://tsmxqszekjcdfqmvhnhn.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_V4V6EEd5WSR6NA8XIJ4gjA_BPRp-ZnL';
   const BOT_USERNAME = 'MineTapApp_bot';
+  const REQUIRED_CHANNEL = { enabled: true, username: '@MineTapChannel', url: 'https://t.me/MineTapChannel' };
   const GUEST_ID_KEY = 'dt_guest_id';
 
   let sb = null;
@@ -58,7 +59,7 @@
   const UPGRADES = [
     { id: 'multitap', icon: 'diamond_pickaxe', title: 'Эффективность', baseCost: 50, growth: 1.6, max: 100 },
     { id: 'maxEnergy', icon: 'iron_chestplate', title: 'Прочность', baseCost: 120, growth: 1.6, max: 40 },
-    { id: 'regen', icon: 'anvil', title: 'Починка', baseCost: 200, growth: 1.7, max: 20 },
+    { id: 'regen', icon: 'anvil', title: 'Починка', baseCost: 200, growth: 1.7, max: 5 },
     { id: 'gpu', icon: 'stone_pickaxe', title: 'Каменная кирка', baseCost: 1500, growth: 1.6, max: 50 },
     { id: 'dc', icon: 'chest_minecart', title: 'Вагонетка с сундуком', baseCost: 18000, growth: 1.6, max: 30 },
     { id: 'quantum', icon: 'beacon', title: 'Маяк', baseCost: 240000, growth: 1.6, max: 20 },
@@ -68,6 +69,28 @@
   // Цена 1-го уровня / rate ≈ 6000 сек (~1.7 ч) пассивной добычи.
   const STRUCTURE_RATE = { gpu: 0.25, dc: 3, quantum: 40 };
 
+  // ---------- Лиги руды (прогрессия по балансу) ----------
+  const LEAGUES = [
+    { min: 0,      name: 'Угольная лига',   short: 'Уголь',     ore: 'assets/ores/coal_ore.png',          item: 'assets/items/coal.png',          mined: 'Добыто угля',     click: 'Уголь за клик',     sec: 'Угля в сек.',     px: ['#2b2b2b', '#4a4a4a', '#8a8a8a', '#1a1a1a', '#6e6e6e', '#c8c8c8'] },
+    { min: 1000,   name: 'Медная лига',     short: 'Медь',      ore: 'assets/ores/copper_ore.png',        item: 'assets/items/copper_ingot.png',   mined: 'Добыто меди',     click: 'Медь за клик',     sec: 'Меди в сек.',     px: ['#c87533', '#e8955a', '#f0b080', '#8a4a1f', '#6e3a18', '#d08040'] },
+    { min: 5000,   name: 'Железная лига',   short: 'Железо',    ore: 'assets/ores/iron_ore.png',          item: 'assets/items/iron_ingot.png',     mined: 'Добыто железа',   click: 'Железо за клик',   sec: 'Железа в сек.',   px: ['#d8d8d8', '#f0f0f0', '#a0a0a0', '#787878', '#c0c0c0', '#909090'] },
+    { min: 25000,  name: 'Золотая лига',    short: 'Золото',    ore: 'assets/ores/gold_ore.png',          item: 'assets/items/gold_ingot.png',     mined: 'Добыто золота',   click: 'Золото за клик',   sec: 'Золота в сек.',   px: ['#ffd166', '#ffe9a8', '#d4a017', '#a8740f', '#b8860b', '#8a5a1f'] },
+    { min: 100000, name: 'Алмазная лига',   short: 'Алмаз',     ore: 'assets/ores/diamond_ore.png',       item: 'assets/items/diamond.png',        mined: 'Добыто алмазов',  click: 'Алмазы за клик',   sec: 'Алмазов в сек.',  px: ['#00ffff', '#3ce6e6', '#bffbff', '#1899a3', '#0e666d', '#7df9ff'] },
+    { min: 500000, name: 'Незеритовая лига', short: 'Незерит',  ore: 'assets/ores/ancient_debris.png',    item: 'assets/items/netherite_ingot.png', mined: 'Добыто незерита', click: 'Незерит за клик',  sec: 'Незерита в сек.',  px: ['#3a3f4a', '#585e6e', '#22262e', '#7a8296', '#1a1d24', '#4a5160'] },
+  ];
+
+  function leagueIndexAt(v) {
+    let idx = 0;
+    for (let i = 0; i < LEAGUES.length; i++) {
+      if (v >= LEAGUES[i].min) idx = i;
+    }
+    return idx;
+  }
+  function leagueIndex() { return leagueIndexAt(state.balance); }
+  function leagueFromBalance(v) { return LEAGUES[leagueIndexAt(v)]; }
+  function curLeague() { return LEAGUES[leagueIndex()]; }
+  function curItem() { return '<img class="inline-icon" src="' + curLeague().item + '" alt="">'; }
+
   const TASKS = [
     {
       id: 'channel', icon: '📜', title: 'Вступи в гильдию',
@@ -75,9 +98,9 @@
       reward: 200, link: 'https://t.me/MineTapApp_bot', type: 'link'
     },
     {
-      id: 'daily', icon: '📅', title: 'Ежедневная награда',
-      desc: 'Заходи в шахту каждый день',
-      reward: 100, link: null, type: 'instant', daily: true
+      id: 'daily', icon: '🎁', title: 'Ежедневная награда',
+      desc: 'Серия дней — награда растёт',
+      reward: 0, link: null, type: 'instant', daily: true
     },
     {
       id: 'repost', icon: '🔁', title: 'Расскажи друзьям',
@@ -195,7 +218,7 @@
 
   function tapPower() { return TAP_BASE + upgradeLevel('multitap'); }
   function maxEnergy() { return 500 + upgradeLevel('maxEnergy') * 100; }
-  function regenPerSec() { return 1 + upgradeLevel('regen'); }
+  function regenPerSec() { return Math.max(1, Math.min(5, upgradeLevel('regen'))); }
 
   function passivePerSec() {
     let sum = 0;
@@ -208,8 +231,37 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  function yesterdayKey() {
+    const d = new Date(Date.now() - 86400000);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // ---------- Ежедневный бонус (серия дней) ----------
+  const DAILY_KEY = 'dt_daily_bonus';
+  const DAILY_REWARDS = [250, 500, 1000, 2000, 3500];
+
+  function dailyState() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DAILY_KEY));
+      if (d && d.last) return { last: d.last, streak: d.streak || 0 };
+    } catch (e) {}
+    return { last: '', streak: 0 };
+  }
+  function dailyNext() {
+    const d = dailyState();
+    if (d.last === todayKey()) {
+      return { streak: d.streak, reward: DAILY_REWARDS[Math.min(d.streak, 5) - 1], done: true };
+    }
+    const streak = d.last === yesterdayKey() ? d.streak + 1 : 1;
+    return { streak, reward: DAILY_REWARDS[Math.min(streak, 5) - 1], done: false };
+  }
+  function dailyDesc() {
+    const d = dailyNext();
+    if (d.done) return 'Серия: ' + d.streak + ' дн. • сегодня уже получено';
+    return 'День ' + d.streak + ' серии • +' + d.reward;
+  }
   function isTaskDone(task) {
-    if (task.daily) return state.tasksDone['daily_' + todayKey()] === true;
+    if (task.daily) return dailyState().last === todayKey();
     return !!state.tasksDone[task.id];
   }
 
@@ -230,6 +282,7 @@
       tg_id: tgId,
       username: user ? (user.username || null) : null,
       first_name: user ? (user.first_name || null) : null,
+      photo_url: user ? (user.photo_url || null) : null,
       balance: Math.floor(state.balance),
       energy: Math.floor(state.energy),
       max_energy: maxEnergy(),
@@ -245,7 +298,13 @@
   async function dbUpsert() {
     if (!sb || tgId == null) return;
     try {
-      const { error } = await sb.from('players').upsert(playerPayload(), { onConflict: 'tg_id' });
+      const payload = playerPayload();
+      let { error } = await sb.from('players').upsert(payload, { onConflict: 'tg_id' });
+      if (error && payload.photo_url !== undefined) {
+        // Колонки photo_url может не быть — повторяем без неё
+        delete payload.photo_url;
+        ({ error } = await sb.from('players').upsert(payload, { onConflict: 'tg_id' }));
+      }
       if (error) console.warn('[supabase] upsert:', error.message);
     } catch (e) { console.warn('[supabase] upsert failed', e); }
   }
@@ -264,21 +323,14 @@
       if (error) { console.warn('[supabase] load:', error.message); return; }
 
       if (!data) {
-        // Сначала создаём строку игрока — register_referral требует её существования
-        const { error: insErr } = await sb.from('players').insert(playerPayload());
-        if (insErr) { console.warn('[supabase] insert:', insErr.message); return; }
-
-        // Новый игрок: регистрируем реферала (начисляет бонусы на сервере)
-        try {
-          const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-          if (sp && sp.indexOf('ref_') === 0) {
-            const refId = parseInt(sp.slice(4), 10);
-            if (refId && refId !== tgId) {
-              const { error: rpcErr } = await sb.rpc('register_referral', { new_user_id: tgId, referrer_id: refId });
-              if (rpcErr) console.warn('[supabase] register_referral:', rpcErr.message);
-            }
-          }
-        } catch (e) {}
+        // Создаём строку игрока; рефералку регистрирует бот на сервере
+        const payload = playerPayload();
+        let { error: insErr } = await sb.from('players').insert(payload);
+        if (insErr && payload.photo_url !== undefined) {
+          delete payload.photo_url;
+          ({ error: insErr } = await sb.from('players').insert(payload));
+        }
+        if (insErr) console.warn('[supabase] insert:', insErr.message);
         return;
       }
 
@@ -287,6 +339,7 @@
       if (typeof data.energy === 'number') state.energy = data.energy;
       if (data.upgrades && typeof data.upgrades === 'object') state.upgrades = data.upgrades;
       if (data.completed_tasks && typeof data.completed_tasks === 'object' && !Array.isArray(data.completed_tasks)) state.tasksDone = data.completed_tasks;
+      if ((state.upgrades.regen || 0) > 5) state.upgrades.regen = 5; // кап регенерации
       if (typeof data.referrals_count === 'number') state.referrals = data.referrals_count;
       if (data.last_seen) state.lastSeen = new Date(data.last_seen).getTime();
     } catch (e) { console.warn('[supabase] init failed', e); }
@@ -317,64 +370,69 @@
           lastSeen: data.lastSeen || Date.now(),
           totalTaps: data.totalTaps || 0,
         });
+        if ((state.upgrades.regen || 0) > 5) state.upgrades.regen = 5;
       }
     } catch (e) {}
   }
 
-  // ---------- Пиксельная руда алмазов (16x16) ----------
-  function buildOre() {
-    const S = 16;
-    const basePalette = ['#23272e', '#1c2027', '#2b3038', '#20242c', '#2e3440', '#262b33'];
-    const fleckPalette = ['#3a414c', '#454c58', '#323845'];
-    let rects = '';
+  // ---------- Лига: блок руды, иконка валюты, прогресс ----------
+  const lgCache = { idx: -1, fill: '', name: '', next: '', info: '' };
 
-    const hash = (x, y) => (x * 31 + y * 17 + x * y * 7) % 13;
+  function fmtRate(n) {
+    const r = Math.round(n * 100) / 100;
+    return r >= 1000 ? fmt(r) : String(r);
+  }
 
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const h = hash(x, y);
-        let c = basePalette[h % basePalette.length];
-        if (h % 9 === 0) c = fleckPalette[h % fleckPalette.length];
-        rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + c + '"/>';
-      }
+  function renderLeague() {
+    const idx = leagueIndex();
+    const L = LEAGUES[idx];
+    const next = LEAGUES[idx + 1];
+
+    if (lgCache.idx !== idx) {
+      lgCache.idx = idx;
+      $('oreImg').src = L.ore;
+      $('curIconTop').src = L.item;
+      $('balanceLabel').textContent = L.mined;
     }
 
-    // Кластеры алмазной руды
-    const clusters = [
-      { cx: 4.5, cy: 5, r: 2.6 },
-      { cx: 11, cy: 10.5, r: 2.9 },
-      { cx: 9.5, cy: 3, r: 1.6 },
-    ];
-    const seen = new Set();
-    for (const cl of clusters) {
-      for (let y = 0; y < S; y++) {
-        for (let x = 0; x < S; x++) {
-          const dx = x + 0.5 - cl.cx, dy = y + 0.5 - cl.cy;
-          if (dx * dx + dy * dy <= cl.r * cl.r && !seen.has(x + ',' + y)) {
-            seen.add(x + ',' + y);
-            const facet = dx + dy; // верх-лево светлее
-            let c;
-            if (facet < -1) c = '#c8fbff';
-            else if (facet < 1) c = '#00ffff';
-            else if (facet < 2.2) c = '#3ce6e6';
-            else c = '#1899a3';
-            rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + c + '"/>';
-          }
-        }
-      }
+    const fill = next
+      ? Math.min(100, Math.max(0, ((state.balance - L.min) / (next.min - L.min)) * 100))
+      : 100;
+    const fillStr = fill.toFixed(1);
+    if (lgCache.fill !== fillStr) { lgCache.fill = fillStr; $('leagueFill').style.width = fillStr + '%'; }
+
+    const nameStr = L.name;
+    if (lgCache.name !== nameStr) { lgCache.name = nameStr; $('leagueName').textContent = nameStr; }
+
+    const nextStr = next ? ('до ' + next.short + ': ' + fmt(next.min - state.balance)) : 'МАКС. ЛИГА';
+    if (lgCache.next !== nextStr) { lgCache.next = nextStr; $('leagueNext').textContent = nextStr; }
+
+    const infoStr = L.click + ': +' + tapPower() + ' • ' + L.sec + ': +' + fmtRate(passivePerSec());
+    if (lgCache.info !== infoStr) {
+      lgCache.info = infoStr;
+      $('tapInfo').innerHTML = '<img class="inline-icon" src="' + L.item + '"> ' + infoStr;
     }
-    $('oreSvg').innerHTML = rects;
   }
 
   // ---------- UI: шапка и статистика ----------
   function renderHeader() {
     $('userName').textContent = playerName;
-    $('avatar').textContent = avatarLetter;
+    $('avatarLetter').textContent = avatarLetter;
+    const photo = user && user.photo_url;
+    if (photo) {
+      const img = $('avatarImg');
+      if (img.getAttribute('src') !== photo) {
+        img.src = photo;
+        img.classList.remove('hidden');
+        img.onerror = () => img.classList.add('hidden');
+      }
+    }
     $('balanceTop').textContent = fmt(state.balance);
-    $('balanceMain').textContent = fmt(state.balance) + ' 💎';
-    $('passiveRate').textContent = '+' + fmt(passivePerHour()) + ' 💎';
+    $('balanceMain').innerHTML = fmt(state.balance) + ' ' + curItem();
+    $('passiveRate').innerHTML = '+' + fmt(passivePerHour()) + ' ' + curItem() + ' / час';
     $('energySub').textContent = 'Восстановление: +' + regenPerSec() + ' / сек';
     $('btnSound').textContent = soundOn ? '🔊' : '🔇';
+    renderLeague();
   }
 
   function renderEnergy() {
@@ -415,10 +473,10 @@
     if (tiltRAF) cancelAnimationFrame(tiltRAF);
     tiltRAF = requestAnimationFrame(() => { oreBlock.style.transform = ''; });
 
-    // Пиксельные частицы алмаза и камня
+    // Пиксельные частицы ресурса и камня
     spawnPixels(e.clientX, e.clientY);
     // Вылетающая цифра
-    spawnFloat(e.clientX, e.clientY, '+' + fmt(power) + ' 💎');
+    spawnFloat(e.clientX, e.clientY, '+' + fmt(power) + ' ' + curItem());
 
     if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
 
@@ -430,15 +488,15 @@
   function spawnFloat(x, y, text) {
     const el = document.createElement('div');
     el.className = 'float-num';
-    el.textContent = text;
+    el.innerHTML = text;
     el.style.left = x + 'px';
     el.style.top = (y - 36) + 'px';
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 950);
   }
 
-  const PX_COLORS = ['#00ffff', '#3ce6e6', '#bffbff', '#3a414c', '#5a6270', '#ffd166'];
   function spawnPixels(x, y) {
+    const colors = curLeague().px;
     for (let i = 0; i < 12; i++) {
       const p = document.createElement('div');
       p.className = 'pxp';
@@ -447,7 +505,7 @@
       p.style.left = x + 'px';
       p.style.top = y + 'px';
       p.style.width = p.style.height = (4 + Math.floor(Math.random() * 3)) + 'px';
-      p.style.background = PX_COLORS[Math.floor(Math.random() * PX_COLORS.length)];
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
       p.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
       p.style.setProperty('--dy', (Math.sin(angle) * dist - 40) + 'px');
       document.body.appendChild(p);
@@ -481,7 +539,7 @@
           '<span class="card-level">УР. ' + lvl + (maxed ? ' • MAX' : '') + '</span>' +
         '</div>' +
         '<button class="btn buy-btn" ' + (maxed ? 'disabled' : '') + '>' +
-          (maxed ? 'MAX' : '💎 ' + fmt(cost)) +
+          (maxed ? 'MAX' : curItem() + ' ' + fmt(cost)) +
         '</button>';
 
       const btn = card.querySelector('.buy-btn');
@@ -514,16 +572,18 @@
       const done = isTaskDone(task);
       if (!done) pending++;
 
+      const rew = task.daily ? dailyNext().reward : task.reward;
+      const dsc = task.daily ? dailyDesc() : task.desc;
       const card = document.createElement('div');
       card.className = 'card';
       card.innerHTML =
         '<div class="card-icon" style="font-size:22px">' + task.icon + '</div>' +
         '<div class="card-info">' +
           '<div class="card-title">' + task.title + '</div>' +
-          '<div class="card-desc">' + task.desc + '</div>' +
+          '<div class="card-desc">' + dsc + '</div>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' +
-          '<span class="task-reward">+💎' + task.reward + '</span>' +
+          '<span class="task-reward">+' + curItem() + ' ' + rew + '</span>' +
           (done
             ? '<span class="task-done">✓ ГОТОВО</span>'
             : '<button class="btn buy-btn">ВЗЯТЬ</button>') +
@@ -542,9 +602,14 @@
 
   function doTask(task) {
     if (task.type === 'instant') {
-      state.balance += task.reward;
-      if (task.daily) state.tasksDone['daily_' + todayKey()] = true;
-      else state.tasksDone[task.id] = Date.now();
+      if (task.daily) {
+        const info = dailyNext();
+        state.balance += info.reward;
+        try { localStorage.setItem(DAILY_KEY, JSON.stringify({ last: todayKey(), streak: info.streak })); } catch (e) {}
+      } else {
+        state.balance += task.reward;
+        state.tasksDone[task.id] = Date.now();
+      }
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       save();
       renderAll();
@@ -580,13 +645,16 @@
     }
     list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Загрузка...</div></div></div>';
     try {
-      const { data, error } = await sb.from('players')
-        .select('tg_id, first_name, username, balance')
-        .gt('balance', 0)
-        .order('balance', { ascending: false })
-        .limit(10);
+      const base = () => sb.from('players').gt('balance', 0)
+        .order('balance', { ascending: false }).limit(10);
+      let { data, error } = await base().select('tg_id, first_name, username, balance, photo_url');
       if (error) {
         console.error('[supabase] leaderboard:', error);
+        // Колонки photo_url может не быть — повторяем без неё
+        ({ data, error } = await base().select('tg_id, first_name, username, balance'));
+      }
+      if (error) {
+        console.error('[supabase] leaderboard retry:', error);
         throw error;
       }
 
@@ -600,12 +668,20 @@
         const name = p.first_name
           || (p.username ? '@' + p.username : 'Шахтёр #' + String(p.tg_id).slice(-4));
         const rank = i < 3 ? LB_MEDALS[i] : '#' + (i + 1);
+        const lg = leagueFromBalance(Number(p.balance) || 0);
+        const ini = (name || '?').trim().charAt(0).toUpperCase() || '?';
         const card = document.createElement('div');
         card.className = 'card lb-row' + (p.tg_id === tgId ? ' me' : '');
         card.innerHTML =
+          '<div class="lb-avatar">' + escapeHtml(ini) +
+            (p.photo_url
+              ? '<img src="' + escapeHtml(p.photo_url) + '" referrerpolicy="no-referrer" onerror="this.remove()">'
+              : '') +
+          '</div>' +
+          '<img class="lb-league" src="' + lg.item + '" title="' + escapeHtml(lg.name) + '">' +
           '<div class="lb-rank r' + (i < 3 ? (i + 1) : 'n') + '">' + rank + '</div>' +
           '<div class="lb-name">' + escapeHtml(name) + '</div>' +
-          '<div class="lb-score">' + fmt(p.balance) + ' 💎</div>';
+          '<div class="lb-score">' + fmt(p.balance) + ' <img class="inline-icon" src="' + lg.item + '"></div>';
         list.appendChild(card);
       });
     } catch (e) {
@@ -616,7 +692,7 @@
 
   // ---------- Игроки (рефералка) ----------
   function renderFriends() {
-    $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?startapp=ref_' + tgId;
+    $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?start=ref_' + tgId;
     refreshReferrals();
     loadLeaderboard();
 
@@ -632,7 +708,7 @@
         '<div class="card-info">' +
           '<div class="card-title">' + tier.count + ' ДРУЗЕЙ</div>' +
           '<div class="card-desc">Награда за ' + tier.count + ' приглашённых шахтёров</div>' +
-          '<span class="card-level">+💎' + fmt(tier.reward) + '</span>' +
+          '<span class="card-level">+' + curItem() + ' ' + fmt(tier.reward) + '</span>' +
         '</div>' +
         (claimed
           ? '<span class="task-done">✓</span>'
@@ -666,21 +742,67 @@
         ta.remove();
       }
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-      $('btnCopyRef').textContent = '✓ КОПИЯ';
-      setTimeout(() => { $('btnCopyRef').textContent = '📋 Копировать'; }, 1500);
+      $('btnCopyRef').textContent = '✓ СКОПИРОВАНО';
+      setTimeout(() => { $('btnCopyRef').textContent = '📋 Скопировать ссылку'; }, 1500);
     });
 
     $('btnInvite').addEventListener('click', () => {
       const link = $('refLink').textContent;
-      const text = 'Копай алмазы со мной в DiamondTap!';
+      const text = 'Копай ресурсы со мной в MineTap!';
       if (tg && tg.shareURL) tg.shareURL(link, text);
-      else if (navigator.share) navigator.share({ title: 'DiamondTap', text, url: link }).catch(() => {});
+      else if (navigator.share) navigator.share({ title: 'MineTap', text, url: link }).catch(() => {});
       else window.open('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text), '_blank');
     });
 
     $('btnRefreshLb').addEventListener('click', () => {
       loadLeaderboard();
       if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+    });
+  }
+
+  // ---------- Subscription gate ----------
+  function showSubGate() { $('subGate').classList.remove('hidden'); }
+
+  async function checkSubscription() {
+    if (!REQUIRED_CHANNEL.enabled || !sb || tgId == null) return true;
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(SUPABASE_URL + '/functions/v1/telegram-bot', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({ action: 'check_sub', user_id: tgId }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(to);
+      if (!res.ok) return true; // функция не развёрнута — не блокируем
+      const j = await res.json();
+      if (j && j.subscribed === false) { showSubGate(); return false; }
+      return true;
+    } catch (e) {
+      return true; // сеть/ошибка — не блокируем
+    }
+  }
+
+  function setupGate() {
+    $('btnSubOpen').addEventListener('click', () => {
+      if (tg && tg.openTelegramLink) tg.openTelegramLink(REQUIRED_CHANNEL.url);
+      else window.open(REQUIRED_CHANNEL.url, '_blank');
+    });
+    $('btnSubCheck').addEventListener('click', async () => {
+      const btn = $('btnSubCheck');
+      btn.disabled = true;
+      const ok = await checkSubscription();
+      btn.disabled = false;
+      if (ok) {
+        $('subGate').classList.add('hidden');
+        initCloud(); // обновить баланс — реферальный бонус мог начислиться
+        renderAll();
+      }
     });
   }
 
@@ -695,7 +817,7 @@
 
     state.balance += gain;
     const mins = Math.floor(elapsed / 60);
-    $('offlineAmount').textContent = '+' + fmt(gain) + ' 💎';
+    $('offlineAmount').innerHTML = '+' + fmt(gain) + ' ' + curItem();
     $('offlineTime').textContent = 'За ' + (mins >= 60 ? Math.floor(mins / 60) + ' ч ' + (mins % 60) + ' мин' : mins + ' мин');
     $('offlineModal').classList.remove('hidden');
 
@@ -775,13 +897,14 @@
   }
 
   load();
-  buildOre();
   setupNav();
   setupFriends();
   setupSound();
+  setupGate();
 
   // Ждём профиль из облака (макс. 8 сек), затем офлайн-доход и старт
   Promise.race([initCloud(), new Promise((r) => setTimeout(r, 8000))]).then(() => {
+    checkSubscription(); // гейт: подписка на канал
     applyOfflineEarnings();
     renderAll();
     requestAnimationFrame(gameLoop);

@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d13">
-<title>DiamondTap — пиксельный майнер</title>
+<title>MineTap — пиксельный майнер</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -18,16 +18,16 @@
   <!-- Верхняя панель -->
   <header class="topbar">
     <div class="user-chip">
-      <div class="avatar" id="avatar">?</div>
+      <div class="avatar" id="avatar"><span id="avatarLetter">?</span><img id="avatarImg" class="avatar-img hidden" referrerpolicy="no-referrer" alt=""></div>
       <div class="user-info">
         <span class="user-name" id="userName">Player #1</span>
-        <span class="user-sub">⛏ DiamondTap Miner</span>
+        <span class="user-sub">⛏ MineTap Miner</span>
       </div>
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
       <div class="balance-pill">
-        <span class="gem-icon">💎</span>
+        <img class="cur-icon" id="curIconTop" src="assets/items/coal.png" alt="">
         <span id="balanceTop">0</span>
       </div>
     </div>
@@ -37,7 +37,7 @@
   <section class="screen active" id="screen-mining">
     <div class="mine-stats">
       <div class="stat">
-        <span class="stat-label">Алмазы</span>
+        <span class="stat-label" id="balanceLabel">Алмазы</span>
         <span class="stat-value" id="balanceMain">0 💎</span>
       </div>
       <div class="stat">
@@ -46,13 +46,25 @@
       </div>
     </div>
 
+    <div class="league-block">
+      <div class="league-head">
+        <span class="league-name" id="leagueName">Угольная лига</span>
+        <span class="league-next" id="leagueNext"></span>
+      </div>
+      <div class="xp-bar league-bar">
+        <div class="xp-fill league-fill" id="leagueFill"></div>
+        <div class="xp-segments"></div>
+      </div>
+      <div class="tap-info" id="tapInfo"></div>
+    </div>
+
     <div class="ore-wrap">
       <div class="ore-halo"></div>
-      <div class="ore-block" id="oreBlock" role="button" aria-label="Добывать алмазы">
-        <svg id="oreSvg" viewBox="0 0 16 16" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="ore-block" id="oreBlock" role="button" aria-label="Добывать ресурсы">
+        <img id="oreImg" class="ore-img" src="assets/ores/coal_ore.png" alt="" draggable="false">
         <div class="ore-shine"></div>
       </div>
-      <div class="tap-hint">▸ ДОБЫВАЙ АЛМАЗЫ ◂</div>
+      <div class="tap-hint">▸ ДОБЫВАЙ РЕСУРСЫ ◂</div>
     </div>
 
     <div class="energy-block">
@@ -84,11 +96,11 @@
   <section class="screen" id="screen-friends">
     <h2 class="screen-title">ИГРОКИ</h2>
     <div class="ref-card">
-      <p class="ref-desc">Приглашай шахтёров в DiamondTap и получай <b>+250 💎</b> за каждого, а друг — <b>+125 💎</b> на старте.</p>
-      <div class="ref-link" id="refLink">t.me/MineTapApp_bot?startapp=…</div>
+      <p class="ref-desc">Приглашай шахтёров в MineTap: друг получит <b>+500</b> на старте, а ты — <b>+1000</b> и бонусы за каждого!</p>
+      <div class="ref-link" id="refLink">t.me/MineTapApp_bot?start=ref_…</div>
       <div class="ref-actions">
-        <button class="btn btn-primary" id="btnCopyRef">📋 Копировать</button>
-        <button class="btn btn-neon" id="btnInvite">✈️ Позвать друга</button>
+        <button class="btn btn-primary" id="btnCopyRef">📋 Скопировать ссылку</button>
+        <button class="btn btn-neon" id="btnInvite">✈️ Поделиться в Telegram</button>
       </div>
     </div>
     <h3 class="sub-title">Награды за друзей</h3>
@@ -130,6 +142,17 @@
   </div>
 </div>
 
-<script src="app.js?v=2"></script>
+<!-- Модалка подписки на канал -->
+<div class="modal hidden" id="subGate">
+  <div class="modal-card">
+    <div class="modal-ore">⛏</div>
+    <h3>ДОСТУП В ШАХТУ ЗАКРЫТ!</h3>
+    <p>Подпишись на канал <b>@MineTapChannel</b>, чтобы начать добычу ресурсов.</p>
+    <button class="btn btn-primary btn-block" id="btnSubOpen">📢 Подписаться на канал</button>
+    <button class="btn btn-neon btn-block" id="btnSubCheck" style="margin-top:10px">✅ Я подписался — Проверить</button>
+  </div>
+</div>
+
+<script src="app.js?v=6"></script>
 </body>
 </html>
