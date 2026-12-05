@@ -1013,7 +1013,7 @@
   }
 
   function setupHistory() {
-    $('btnHistory').addEventListener('click', () => {
+    $('navHistory').addEventListener('click', () => {
       openHistory();
       if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
     });
@@ -1105,6 +1105,7 @@
   function setupNav() {
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!btn.dataset.screen) return; // кнопки без экрана (напр. история)
         document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
         document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
         btn.classList.add('active');
