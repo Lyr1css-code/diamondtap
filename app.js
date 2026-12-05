@@ -378,6 +378,13 @@
   async function dbUpsert() {
     if (!sb || tgId == null) return;
     try {
+      // Сервер мог начислить баланс сам (рефералка, чек, перевод, дейли) —
+      // если в базе больше, чем локально, принимаем серверное значение,
+      // иначе наш upsert затрёт чужое начисление
+      const { data: remote } = await sb.from('players').select('balance').eq('tg_id', tgId).maybeSingle();
+      if (remote && typeof remote.balance === 'number' && remote.balance > state.balance) {
+        state.balance = remote.balance;
+      }
       const payload = playerPayload();
       let { error } = await sb.from('players').upsert(payload, { onConflict: 'tg_id' });
       if (error && payload.photo_url !== undefined) {
@@ -403,14 +410,27 @@
       if (error) { console.warn('[supabase] load:', error.message); return; }
 
       if (!data) {
-        // Создаём строку игрока; рефералку регистрирует бот на сервере
+        // Создаём строку игрока
         const payload = playerPayload();
         let { error: insErr } = await sb.from('players').insert(payload);
         if (insErr && payload.photo_url !== undefined) {
           delete payload.photo_url;
           ({ error: insErr } = await sb.from('players').insert(payload));
         }
-        if (insErr) console.warn('[supabase] insert:', insErr.message);
+        if (insErr) { console.warn('[supabase] insert:', insErr.message); return; }
+
+        // Рефералка: start_param вида ref_<id>. Бот может делать то же —
+        // RPC идемпотентен (referred_by is null), повторный вызов — no-op
+        try {
+          const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+          if (sp && sp.indexOf('ref_') === 0) {
+            const refId = parseInt(sp.slice(4), 10);
+            if (refId && refId !== tgId) {
+              const { error: rpcErr } = await sb.rpc('register_referral', { new_user_id: tgId, referrer_id: refId });
+              if (rpcErr) console.warn('[supabase] register_referral:', rpcErr.message);
+            }
+          }
+        } catch (e) {}
         return;
       }
 
@@ -798,7 +818,7 @@
 
   // ---------- Игроки (рефералка) ----------
   function renderFriends() {
-    $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?start=ref_' + tgId;
+    $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?startapp=ref_' + tgId;
     refreshReferrals();
     loadLeaderboard();
 
