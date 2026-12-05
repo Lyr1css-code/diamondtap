@@ -293,16 +293,21 @@
   }
 
   let dailyBusy = false;
+  let dailyRpcMissing = false;
   async function claimDaily(btn) {
     const info = dailyInfo();
     if (info.locked || dailyBusy) return;
     if (btn) btn.disabled = true;
     dailyBusy = true;
     try {
-      if (sb && tgId != null) {
+      if (sb && tgId != null && !dailyRpcMissing) {
         const { data, error } = await sb.rpc('claim_daily_reward', { p_user_id: tgId });
-        if (error) throw error;
-        if (data && data.ok) {
+        // RPC ещё не развёрнута — проваливаемся в локальный кулдаун ниже
+        if (error && (error.code === 'PGRST202' || /could not find/i.test(error.message || ''))) {
+          dailyRpcMissing = true;
+        } else if (error) {
+          throw error;
+        } else if (data && data.ok) {
           if (typeof data.new_balance === 'number') state.balance = data.new_balance;
           state.daily.streak = data.streak || info.nextStreak;
           state.daily.lastClaim = Date.now();
@@ -310,17 +315,17 @@
           renderAll();
           notifyDaily(data.reward || info.reward, state.daily.streak);
           return;
-        }
-        if (data && data.next_claim_at) {
+        } else if (data && data.next_claim_at) {
           state.daily.lastClaim = new Date(data.next_claim_at).getTime() - DAILY_COOLDOWN_MS;
           if (typeof data.streak === 'number') state.daily.streak = data.streak;
           renderAll();
           showToast(data.error || 'Награда уже получена — подожди');
           return;
+        } else {
+          showToast((data && data.error) || 'Не удалось получить награду');
+          if (btn) btn.disabled = false;
+          return;
         }
-        showToast((data && data.error) || 'Не удалось получить награду');
-        if (btn) btn.disabled = false;
-        return;
       }
       // Офлайн-режим (нет Supabase): локальный кулдаун 24ч
       state.balance += info.reward;
