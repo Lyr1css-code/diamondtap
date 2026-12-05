@@ -22,6 +22,35 @@
   const SAVE_KEY = 'minetap_save_v2';
   const SOUND_KEY = 'bytetap_sound';
 
+  // ---------- Supabase ----------
+  const SUPABASE_URL = 'https://tsmxqszekjcdfqmvhnhn.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_V4V6EEd5WSR6NA8XIJ4gjA_BPRp-ZnL';
+  const BOT_USERNAME = 'DiamondTap_bot'; // ← впишите юзернейм своего бота
+  const GUEST_ID_KEY = 'dt_guest_id';
+
+  let sb = null;
+  try {
+    if (window.supabase && window.supabase.createClient) {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+  } catch (e) { sb = null; }
+
+  // Числовой Telegram ID; в браузере — тестовый ID из localStorage
+  let tgId = null;
+  if (user) {
+    tgId = user.id;
+  } else {
+    try {
+      tgId = parseInt(localStorage.getItem(GUEST_ID_KEY), 10);
+      if (!tgId) {
+        tgId = 999000000 + Math.floor(Math.random() * 999999);
+        localStorage.setItem(GUEST_ID_KEY, String(tgId));
+      }
+    } catch (e) {
+      tgId = 999999999;
+    }
+  }
+
   // ---------- Конфиг игры ----------
   const TAP_BASE = 1;
 
@@ -189,6 +218,84 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
       localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
     } catch (e) {}
+    scheduleDbSave();
+  }
+
+  // ---------- Облачная синхронизация ----------
+  let dbTimer = null;
+
+  function playerPayload() {
+    return {
+      tg_id: tgId,
+      balance: Math.floor(state.balance),
+      energy: Math.floor(state.energy),
+      max_energy: maxEnergy(),
+      tap_power: tapPower(),
+      regen_rate: regenPerSec(),
+      passive_income: passivePerSec(),
+      upgrades: state.upgrades,
+      completed_tasks: state.tasksDone,
+      last_seen: new Date().toISOString(),
+    };
+  }
+
+  async function dbUpsert() {
+    if (!sb || tgId == null) return;
+    try {
+      const { error } = await sb.from('players').upsert(playerPayload(), { onConflict: 'tg_id' });
+      if (error) console.warn('[supabase] upsert:', error.message);
+    } catch (e) { console.warn('[supabase] upsert failed', e); }
+  }
+
+  function scheduleDbSave() {
+    if (!sb || tgId == null) return;
+    if (dbTimer) clearTimeout(dbTimer);
+    dbTimer = setTimeout(() => { dbTimer = null; dbUpsert(); }, 2500);
+  }
+
+  // Загрузка/создание профиля в облаке + рефералка + офлайн-доход по last_seen
+  async function initCloud() {
+    if (!sb || tgId == null) return;
+    try {
+      const { data, error } = await sb.from('players').select('*').eq('tg_id', tgId).maybeSingle();
+      if (error) { console.warn('[supabase] load:', error.message); return; }
+
+      if (!data) {
+        // Новый игрок: регистрируем реферала и создаём запись
+        try {
+          const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+          if (sp && sp.indexOf('ref_') === 0) {
+            const refId = parseInt(sp.slice(4), 10);
+            if (refId && refId !== tgId) {
+              const { error: rpcErr } = await sb.rpc('register_referral', { new_user_id: tgId, referrer_id: refId });
+              if (rpcErr) console.warn('[supabase] register_referral:', rpcErr.message);
+            }
+          }
+        } catch (e) {}
+        const { error: insErr } = await sb.from('players').insert(playerPayload());
+        if (insErr) console.warn('[supabase] insert:', insErr.message);
+        return;
+      }
+
+      // Облако — источник истины
+      if (typeof data.balance === 'number') state.balance = data.balance;
+      if (typeof data.energy === 'number') state.energy = data.energy;
+      if (data.upgrades && typeof data.upgrades === 'object') state.upgrades = data.upgrades;
+      if (data.completed_tasks && typeof data.completed_tasks === 'object') state.tasksDone = data.completed_tasks;
+      if (typeof data.referrals_count === 'number') state.referrals = data.referrals_count;
+      if (data.last_seen) state.lastSeen = new Date(data.last_seen).getTime();
+    } catch (e) { console.warn('[supabase] init failed', e); }
+  }
+
+  async function refreshReferrals() {
+    if (!sb || tgId == null) return;
+    try {
+      const { data } = await sb.from('players').select('referrals_count').eq('tg_id', tgId).maybeSingle();
+      if (data && typeof data.referrals_count === 'number' && data.referrals_count !== state.referrals) {
+        state.referrals = data.referrals_count;
+        renderFriends();
+      }
+    } catch (e) {}
   }
 
   function load() {
@@ -310,6 +417,7 @@
 
     if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
 
+    scheduleDbSave();
     renderHeader();
     renderEnergy();
   });
@@ -453,7 +561,8 @@
 
   // ---------- Игроки (рефералка) ----------
   function renderFriends() {
-    $('refLink').textContent = 't.me/DiamondTap_bot?start=ref_' + playerId;
+    $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?startapp=ref_' + tgId;
+    refreshReferrals();
 
     const list = $('inviteList');
     list.innerHTML = '';
@@ -588,9 +697,10 @@
     requestAnimationFrame(gameLoop);
   }
 
-  window.addEventListener('beforeunload', save);
+  window.addEventListener('beforeunload', () => { save(); dbUpsert(); });
+  window.addEventListener('pagehide', () => { save(); dbUpsert(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) save();
+    if (document.hidden) { save(); dbUpsert(); }
     else state.lastSeen = Date.now();
   });
 
@@ -608,7 +718,11 @@
   setupNav();
   setupFriends();
   setupSound();
-  applyOfflineEarnings();
-  renderAll();
-  requestAnimationFrame(gameLoop);
+
+  // Ждём профиль из облака (макс. 8 сек), затем офлайн-доход и старт
+  Promise.race([initCloud(), new Promise((r) => setTimeout(r, 8000))]).then(() => {
+    applyOfflineEarnings();
+    renderAll();
+    requestAnimationFrame(gameLoop);
+  });
 })();
