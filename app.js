@@ -1,4 +1,4 @@
-/* ===== DiamondTap — пиксельный майнер ===== */
+/* ===== ⛏ MineTap — пиксельный майнер ===== */
 (function () {
   'use strict';
 
@@ -95,7 +95,7 @@
   const TASKS = [
     {
       id: 'channel', icon: '📜', title: 'Вступи в гильдию',
-      desc: 'Подпишись на канал DiamondTap',
+      desc: 'Подпишись на канал ⛏ MineTap',
       reward: 200, link: 'https://t.me/MineTapApp_bot', type: 'link'
     },
     {
