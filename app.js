@@ -971,8 +971,8 @@
     btn.disabled = true;
     try {
       const { data, error } = await sb.rpc('transfer_by_username', {
-        p_sender_id: tgId,
-        p_username: username,
+        p_from_id: tgId,
+        p_to_username: username,
         p_amount: amount,
       });
       if (error) throw error;
@@ -990,7 +990,7 @@
           },
           body: JSON.stringify({
             action: 'notify_transfer',
-            recipient_id: data.recipient_id,
+            recipient_id: data.recipient_id || data.to_id,
             amount: amount,
             sender_name: data.sender_name || playerName,
           }),
