@@ -581,11 +581,14 @@
     list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Загрузка...</div></div></div>';
     try {
       const { data, error } = await sb.from('players')
-        .select('tg_id, username, first_name, balance')
-        .lt('tg_id', 999000000) // исключаем тестовые браузерные аккаунты
+        .select('tg_id, first_name, username, balance')
+        .gt('balance', 0)
         .order('balance', { ascending: false })
         .limit(10);
-      if (error) throw error;
+      if (error) {
+        console.error('[supabase] leaderboard:', error);
+        throw error;
+      }
 
       list.innerHTML = '';
       if (!data || !data.length) {
@@ -594,7 +597,8 @@
       }
 
       data.forEach((p, i) => {
-        const name = p.first_name || (p.username ? '@' + p.username : 'Шахтёр #' + p.tg_id);
+        const name = p.first_name
+          || (p.username ? '@' + p.username : 'Шахтёр #' + String(p.tg_id).slice(-4));
         const rank = i < 3 ? LB_MEDALS[i] : '#' + (i + 1);
         const card = document.createElement('div');
         card.className = 'card lb-row' + (p.tg_id === tgId ? ' me' : '');
@@ -605,7 +609,7 @@
         list.appendChild(card);
       });
     } catch (e) {
-      console.warn('[supabase] leaderboard:', e);
+      console.error('[supabase] leaderboard failed', e);
       list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Не удалось загрузить топ</div></div></div>';
     }
   }
