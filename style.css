@@ -1,0 +1,563 @@
+/* ===== DiamondTap — пиксельный майнер (Minecraft / Deepslate) ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #0b0d13;
+  --bg2: #12151f;
+  --panel: #171a22;
+  --panel2: #1e222c;
+  --diamond: #00ffff;
+  --diamond2: #3ce6e6;
+  --emerald: #50c878;
+  --gold: #ffd166;
+  --text: #e8ecf5;
+  --muted: #7d8597;
+  --black: #000;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Silkscreen', 'Courier New', monospace;
+  overflow: hidden;
+}
+
+/* Фоновая пиксельная сетка глубинного сланца */
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(0, 255, 255, 0.06), transparent 50%),
+    radial-gradient(ellipse at 80% 100%, rgba(80, 200, 120, 0.05), transparent 50%),
+    var(--bg);
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 8px 8px, 8px 8px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== Контейнер «телефона» ===== */
+.phone {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.25), transparent 120px),
+    var(--bg2);
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* ===== Верхняя панель ===== */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  border-bottom: 2px solid #000;
+  box-shadow: 0 2px 0 rgba(0, 255, 255, 0.15);
+  background: var(--panel);
+  z-index: 10;
+}
+
+.user-chip { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.avatar {
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 12px;
+  color: #0b0d13;
+  background: linear-gradient(135deg, var(--diamond), var(--emerald));
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45), inset -2px -2px 0 rgba(0, 0, 0, 0.35), 0 2px 0 #000;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.user-info { display: flex; flex-direction: column; min-width: 0; }
+.user-name {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px; font-weight: 400;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.user-sub { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+.top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.icon-btn {
+  width: 38px; height: 38px;
+  font-size: 16px;
+  background: linear-gradient(180deg, #8a8f98 0%, #6e737c 45%, #565b64 55%, #4c515a 100%);
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.35), inset -2px -2px 0 rgba(0, 0, 0, 0.4), 0 3px 0 #000;
+  color: #fff;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 0;
+  image-rendering: pixelated;
+}
+.icon-btn:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 rgba(255,255,255,.2), inset -2px -2px 0 rgba(0,0,0,.4), 0 1px 0 #000; }
+
+.balance-pill {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px;
+  border: 2px solid #000;
+  background: linear-gradient(180deg, #1d3a44 0%, #12232b 100%);
+  box-shadow: inset 2px 2px 0 rgba(0, 255, 255, 0.25), inset -2px -2px 0 rgba(0, 0, 0, 0.5), 0 3px 0 #000;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 12px;
+  color: var(--diamond);
+  text-shadow: 0 0 8px rgba(0, 255, 255, 0.7);
+  white-space: nowrap;
+}
+.gem-icon { font-size: 12px; }
+
+/* ===== Экраны ===== */
+.screen {
+  display: none;
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 14px calc(90px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.screen::-webkit-scrollbar { display: none; }
+.screen.active { display: block; animation: screenIn 0.2s steps(4); }
+
+@keyframes screenIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.screen-title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 17px;
+  margin-bottom: 16px;
+  color: var(--diamond);
+  text-shadow: 2px 2px 0 #000, 0 0 14px rgba(0, 255, 255, 0.6);
+}
+.sub-title {
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 18px 0 10px;
+}
+
+/* ===== Майнинг ===== */
+.mine-stats {
+  display: flex; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px;
+}
+.stat {
+  flex: 1;
+  padding: 12px 12px;
+  background: var(--panel);
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.07), inset -2px -2px 0 rgba(0, 0, 0, 0.55), 0 3px 0 #000;
+}
+.stat-label {
+  display: block;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stat-value {
+  display: block;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 13px;
+  margin-top: 8px;
+  color: var(--text);
+}
+.stat-value.accent { color: var(--emerald); text-shadow: 0 0 8px rgba(80, 200, 120, 0.6); }
+
+.ore-wrap {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 26px 0 10px;
+  perspective: 900px;
+}
+
+.ore-halo {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 300px; height: 300px;
+  transform: translate(-50%, -55%);
+  background: radial-gradient(circle, rgba(0, 255, 255, 0.16), transparent 65%);
+  animation: haloPulse 3s steps(12) infinite;
+  pointer-events: none;
+}
+@keyframes haloPulse {
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -55%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
+}
+
+.ore-block {
+  position: relative;
+  width: 210px; height: 210px;
+  cursor: pointer;
+  border: 3px solid #000;
+  background: #101318;
+  box-shadow:
+    inset 4px 4px 0 rgba(255, 255, 255, 0.14),
+    inset -4px -4px 0 rgba(0, 0, 0, 0.65),
+    0 0 34px rgba(0, 255, 255, 0.3),
+    0 10px 0 rgba(0, 0, 0, 0.45);
+  transform-style: preserve-3d;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease;
+  animation: oreFloat 3.5s steps(8) infinite;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+@keyframes oreFloat {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -8px; }
+}
+.ore-block:active {
+  transform: scale(0.9);
+  box-shadow:
+    inset 4px 4px 0 rgba(255, 255, 255, 0.08),
+    inset -4px -4px 0 rgba(0, 0, 0, 0.7),
+    0 0 50px rgba(0, 255, 255, 0.55),
+    0 4px 0 rgba(0, 0, 0, 0.45);
+}
+.ore-block svg {
+  width: 100%; height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.ore-shine {
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.12) 45%, transparent 60%);
+  background-size: 250% 250%;
+  animation: shine 4s linear infinite;
+  pointer-events: none;
+}
+@keyframes shine {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+.tap-hint {
+  margin-top: 20px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  color: var(--diamond);
+  text-shadow: 2px 2px 0 #000, 0 0 10px rgba(0, 255, 255, 0.8);
+  animation: hintBlink 1.6s steps(2) infinite;
+}
+@keyframes hintBlink { 50% { opacity: 0.4; } }
+
+/* Пиксельные частицы */
+.pxp {
+  position: fixed;
+  width: 6px; height: 6px;
+  pointer-events: none;
+  z-index: 99;
+  image-rendering: pixelated;
+  animation: pxpFly 0.55s steps(6) forwards;
+}
+@keyframes pxpFly {
+  0%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.4); }
+}
+
+/* Пиксельные цифры */
+.float-num {
+  position: fixed;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  color: #bffbff;
+  text-shadow: 2px 2px 0 #000, 0 0 12px rgba(0, 255, 255, 0.9);
+  pointer-events: none;
+  z-index: 100;
+  animation: floatUp 0.9s steps(8) forwards;
+}
+@keyframes floatUp {
+  0%   { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -90px); }
+}
+
+/* ===== Энергия — XP-бар в стиле Minecraft ===== */
+.energy-block { margin-top: 16px; }
+.energy-head {
+  display: flex; justify-content: space-between;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.xp-bar {
+  position: relative;
+  height: 16px;
+  border: 2px solid #000;
+  background: #101318;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.6), inset -1px -1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 #000;
+  overflow: hidden;
+}
+.xp-fill {
+  height: 100%; width: 100%;
+  background: linear-gradient(180deg, #8ee04a 0%, #5aa832 50%, #3f7d24 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+  transition: width 0.25s steps(6);
+}
+.xp-segments {
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 18px, rgba(0, 0, 0, 0.4) 18px 20px);
+  pointer-events: none;
+}
+.energy-sub { margin-top: 7px; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* ===== Карточки (инвентарь MC) ===== */
+.cards { display: flex; flex-direction: column; gap: 12px; }
+
+.card {
+  background: var(--panel);
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.07), inset -2px -2px 0 rgba(0, 0, 0, 0.55), 0 3px 0 #000;
+  padding: 12px;
+  display: flex; align-items: center; gap: 12px;
+  transition: transform 0.08s ease;
+}
+.card:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 rgba(255,255,255,.05), inset -2px -2px 0 rgba(0,0,0,.55), 0 1px 0 #000; }
+
+.card-icon {
+  width: 46px; height: 46px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel2);
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.1), inset -2px -2px 0 rgba(0, 0, 0, 0.5);
+  image-rendering: pixelated;
+}
+.card-icon svg, .mc-item { display: block; }
+.mc-item { width: 36px; height: 36px; image-rendering: pixelated; }
+
+.card-info { flex: 1; min-width: 0; }
+.card-title {
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 13px;
+}
+.card-desc { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+.card-level {
+  display: inline-block; margin-top: 6px;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--diamond);
+  background: rgba(0, 255, 255, 0.1);
+  border: 2px solid rgba(0, 255, 255, 0.4);
+  box-shadow: inset 1px 1px 0 rgba(0,255,255,.2);
+  padding: 3px 6px;
+}
+
+.card-price {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: var(--gold);
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+.card-price.maxed { color: var(--emerald); }
+
+/* ===== Кнопки в стиле MC ===== */
+.btn {
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  border: 2px solid #000;
+  cursor: pointer;
+  padding: 11px 14px;
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+  background: linear-gradient(180deg, #8a8f98 0%, #6e737c 45%, #565b64 55%, #4c515a 100%);
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.35), inset -2px -2px 0 rgba(0, 0, 0, 0.4), 0 3px 0 #000;
+  transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.15s;
+  white-space: nowrap;
+  image-rendering: pixelated;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.2), inset -2px -2px 0 rgba(0, 0, 0, 0.4), 0 1px 0 #000;
+}
+.btn:disabled { filter: grayscale(0.9) brightness(0.55); cursor: not-allowed; }
+
+.btn-primary {
+  background: linear-gradient(180deg, #4dd8e6 0%, #1fa8bd 45%, #157a8c 55%, #0f5f6e 100%);
+  color: #03161a;
+  text-shadow: none;
+}
+.btn-neon {
+  background: linear-gradient(180deg, #6fe3a0 0%, #2fae62 45%, #1f8a4a 55%, #166a38 100%);
+  color: #03150a;
+  text-shadow: none;
+}
+.btn-block { width: 100%; padding: 14px; font-size: 12px; }
+.buy-btn { padding: 10px 12px; font-size: 11px; }
+
+/* ===== Квесты ===== */
+.task-reward {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: var(--gold);
+  text-shadow: 1px 1px 0 #000;
+}
+.task-done {
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--emerald);
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* ===== Игроки ===== */
+.ref-card {
+  background: var(--panel);
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.07), inset -2px -2px 0 rgba(0, 0, 0, 0.55), 0 3px 0 #000;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+.ref-desc { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+.ref-desc b { color: var(--diamond); }
+.ref-link {
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 11px 10px;
+  border: 2px dashed rgba(0, 255, 255, 0.5);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--diamond);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-bottom: 12px;
+}
+.ref-actions { display: flex; gap: 10px; }
+.ref-actions .btn { flex: 1; }
+
+/* ===== Нижняя навигация ===== */
+.bottom-nav {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 2px solid #000;
+  box-shadow: 0 -2px 0 rgba(0, 255, 255, 0.15);
+  z-index: 20;
+}
+.nav-btn {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: none; border: none; cursor: pointer;
+  color: var(--muted);
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 7px 0;
+  transition: color 0.15s, transform 0.06s;
+  position: relative;
+}
+.nav-icon { font-size: 19px; filter: grayscale(1) opacity(0.6); transition: filter 0.15s; }
+.nav-btn.active { color: var(--diamond); }
+.nav-btn.active .nav-icon { filter: none; }
+.nav-btn:active { transform: translateY(2px); }
+
+.badge {
+  position: absolute;
+  top: 2px; right: calc(50% - 24px);
+  background: #d43a3a;
+  color: #fff;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 9px;
+  min-width: 15px; height: 15px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 3px;
+  border: 2px solid #000;
+  box-shadow: 0 2px 0 #000;
+}
+.badge.hidden { display: none; }
+
+/* ===== Модалка ===== */
+.modal {
+  position: fixed; inset: 0;
+  background: rgba(5, 6, 12, 0.85);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 200;
+  padding: 20px;
+  animation: fadeIn 0.2s steps(4);
+}
+.modal.hidden { display: none; }
+@keyframes fadeIn { from { opacity: 0; } }
+
+.modal-card {
+  width: 100%; max-width: 330px;
+  background: var(--panel2);
+  border: 3px solid #000;
+  box-shadow: inset 3px 3px 0 rgba(255, 255, 255, 0.1), inset -3px -3px 0 rgba(0, 0, 0, 0.6), 0 0 50px rgba(0, 255, 255, 0.2), 0 12px 0 rgba(0,0,0,0.5);
+  padding: 26px 20px;
+  text-align: center;
+  animation: modalPop 0.25s steps(5);
+}
+@keyframes modalPop {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.modal-ore {
+  width: 56px; height: 56px;
+  margin: 0 auto 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  background: var(--panel);
+  border: 3px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,.15), inset -2px -2px 0 rgba(0,0,0,.5), 0 0 24px rgba(0,255,255,.4);
+  animation: oreFloat 2s steps(6) infinite;
+}
+.modal-card h3 {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 13px;
+  margin-bottom: 10px;
+  color: var(--diamond);
+  text-shadow: 2px 2px 0 #000;
+}
+.modal-card p { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+.offline-amount {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 18px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000, 0 0 14px rgba(255, 209, 102, 0.5);
+  margin-bottom: 6px;
+}
+.offline-time { font-size: 10px; color: var(--muted); margin-bottom: 20px; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}

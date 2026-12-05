@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d13">
+<title>DiamondTap — пиксельный майнер</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- Верхняя панель -->
+  <header class="topbar">
+    <div class="user-chip">
+      <div class="avatar" id="avatar">?</div>
+      <div class="user-info">
+        <span class="user-name" id="userName">Player #1</span>
+        <span class="user-sub">⛏ DiamondTap Miner</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
+      <div class="balance-pill">
+        <span class="gem-icon">💎</span>
+        <span id="balanceTop">0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ЭКРАН: ШАХТА -->
+  <section class="screen active" id="screen-mining">
+    <div class="mine-stats">
+      <div class="stat">
+        <span class="stat-label">Алмазы</span>
+        <span class="stat-value" id="balanceMain">0 💎</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Добыча в час</span>
+        <span class="stat-value accent" id="passiveRate">+0 💎</span>
+      </div>
+    </div>
+
+    <div class="ore-wrap">
+      <div class="ore-halo"></div>
+      <div class="ore-block" id="oreBlock" role="button" aria-label="Добывать алмазы">
+        <svg id="oreSvg" viewBox="0 0 16 16" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="ore-shine"></div>
+      </div>
+      <div class="tap-hint">▸ ДОБЫВАЙ АЛМАЗЫ ◂</div>
+    </div>
+
+    <div class="energy-block">
+      <div class="energy-head">
+        <span>⛏ Прочность</span>
+        <span id="energyText">500 / 500</span>
+      </div>
+      <div class="xp-bar">
+        <div class="xp-fill" id="energyFill"></div>
+        <div class="xp-segments"></div>
+      </div>
+      <div class="energy-sub" id="energySub">Восстановление: +1 / сек</div>
+    </div>
+  </section>
+
+  <!-- ЭКРАН: ВЕРСТАК -->
+  <section class="screen" id="screen-upgrades">
+    <h2 class="screen-title">ВЕРСТАК</h2>
+    <div class="cards" id="upgradesList"></div>
+  </section>
+
+  <!-- ЭКРАН: КВЕСТЫ -->
+  <section class="screen" id="screen-tasks">
+    <h2 class="screen-title">КВЕСТЫ</h2>
+    <div class="cards" id="tasksList"></div>
+  </section>
+
+  <!-- ЭКРАН: ИГРОКИ -->
+  <section class="screen" id="screen-friends">
+    <h2 class="screen-title">ИГРОКИ</h2>
+    <div class="ref-card">
+      <p class="ref-desc">Приглашай шахтёров в DiamondTap и получай <b>+250 💎</b> за каждого, а друг — <b>+125 💎</b> на старте.</p>
+      <div class="ref-link" id="refLink">t.me/DiamondTap_bot?start=…</div>
+      <div class="ref-actions">
+        <button class="btn btn-primary" id="btnCopyRef">📋 Копировать</button>
+        <button class="btn btn-neon" id="btnInvite">✈️ Позвать друга</button>
+      </div>
+    </div>
+    <h3 class="sub-title">Награды за друзей</h3>
+    <div class="cards" id="inviteList"></div>
+  </section>
+
+  <!-- Нижняя навигация -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-screen="mining">
+      <span class="nav-icon">⛏️</span><span>ШАХТА</span>
+    </button>
+    <button class="nav-btn" data-screen="upgrades">
+      <span class="nav-icon">🔨</span><span>ВЕРСТАК</span>
+    </button>
+    <button class="nav-btn" data-screen="tasks">
+      <span class="nav-icon">📜</span><span><span id="taskBadge" class="badge hidden">0</span>КВЕСТЫ</span>
+    </button>
+    <button class="nav-btn" data-screen="friends">
+      <span class="nav-icon">👥</span><span>ИГРОКИ</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Модалка офлайн-дохода -->
+<div class="modal hidden" id="offlineModal">
+  <div class="modal-card">
+    <div class="modal-ore">💎</div>
+    <h3>ШАХТА ЖДАЛА!</h3>
+    <p>Ваши кирки работали, пока вас не было.</p>
+    <div class="offline-amount" id="offlineAmount">+0 💎</div>
+    <div class="offline-time" id="offlineTime">0 мин</div>
+    <button class="btn btn-primary btn-block" id="btnOfflineOk">ЗАБРАТЬ</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
