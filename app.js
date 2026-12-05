@@ -25,7 +25,7 @@
   // ---------- Supabase ----------
   const SUPABASE_URL = 'https://tsmxqszekjcdfqmvhnhn.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_V4V6EEd5WSR6NA8XIJ4gjA_BPRp-ZnL';
-  const BOT_USERNAME = 'DiamondTap_bot'; // ← впишите юзернейм своего бота
+  const BOT_USERNAME = 'MineTapApp_bot';
   const GUEST_ID_KEY = 'dt_guest_id';
 
   let sb = null;
@@ -72,7 +72,7 @@
     {
       id: 'channel', icon: '📜', title: 'Вступи в гильдию',
       desc: 'Подпишись на канал DiamondTap',
-      reward: 200, link: 'https://t.me/diamondtap_channel', type: 'link'
+      reward: 200, link: 'https://t.me/MineTapApp_bot', type: 'link'
     },
     {
       id: 'daily', icon: '📅', title: 'Ежедневная награда',
@@ -82,7 +82,7 @@
     {
       id: 'repost', icon: '🔁', title: 'Расскажи друзьям',
       desc: 'Поделись игрой в своём голосовом чате',
-      reward: 350, link: 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/DiamondTap_bot'),
+      reward: 350, link: 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/MineTapApp_bot'),
       type: 'share'
     },
   ];
