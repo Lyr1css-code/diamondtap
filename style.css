@@ -771,3 +771,12 @@ body::before {
 }
 .tx-input:focus { border-color: var(--diamond); }
 .tx-input::placeholder { color: var(--muted); }
+
+/* ===== Счётчик рефералов ===== */
+.friends-count {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000;
+  margin: 8px 0 10px;
+}

@@ -819,6 +819,7 @@
   // ---------- Игроки (рефералка) ----------
   function renderFriends() {
     $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?startapp=ref_' + tgId;
+    $('friendsCount').textContent = '👥 Приглашено друзей: ' + (state.referrals || 0);
     refreshReferrals();
     loadLeaderboard();
 
