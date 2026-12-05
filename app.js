@@ -227,12 +227,14 @@
   function playerPayload() {
     return {
       tg_id: tgId,
+      username: user ? (user.username || null) : null,
+      first_name: user ? (user.first_name || null) : null,
       balance: Math.floor(state.balance),
       energy: Math.floor(state.energy),
       max_energy: maxEnergy(),
       tap_power: tapPower(),
       regen_rate: regenPerSec(),
-      passive_income: passivePerSec(),
+      passive_income: Math.round(passivePerSec()),
       upgrades: state.upgrades,
       completed_tasks: state.tasksDone,
       last_seen: new Date().toISOString(),
@@ -261,7 +263,11 @@
       if (error) { console.warn('[supabase] load:', error.message); return; }
 
       if (!data) {
-        // Новый игрок: регистрируем реферала и создаём запись
+        // Сначала создаём строку игрока — register_referral требует её существования
+        const { error: insErr } = await sb.from('players').insert(playerPayload());
+        if (insErr) { console.warn('[supabase] insert:', insErr.message); return; }
+
+        // Новый игрок: регистрируем реферала (начисляет бонусы на сервере)
         try {
           const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
           if (sp && sp.indexOf('ref_') === 0) {
@@ -272,8 +278,6 @@
             }
           }
         } catch (e) {}
-        const { error: insErr } = await sb.from('players').insert(playerPayload());
-        if (insErr) console.warn('[supabase] insert:', insErr.message);
         return;
       }
 
@@ -281,7 +285,7 @@
       if (typeof data.balance === 'number') state.balance = data.balance;
       if (typeof data.energy === 'number') state.energy = data.energy;
       if (data.upgrades && typeof data.upgrades === 'object') state.upgrades = data.upgrades;
-      if (data.completed_tasks && typeof data.completed_tasks === 'object') state.tasksDone = data.completed_tasks;
+      if (data.completed_tasks && typeof data.completed_tasks === 'object' && !Array.isArray(data.completed_tasks)) state.tasksDone = data.completed_tasks;
       if (typeof data.referrals_count === 'number') state.referrals = data.referrals_count;
       if (data.last_seen) state.lastSeen = new Date(data.last_seen).getTime();
     } catch (e) { console.warn('[supabase] init failed', e); }
