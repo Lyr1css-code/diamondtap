@@ -181,6 +181,7 @@
   const $ = (id) => document.getElementById(id);
 
   function fmt(n) {
+    n = Number(n) || 0;
     if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
     if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
     if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
@@ -563,10 +564,57 @@
     }, 4000);
   }
 
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- Топ-10 шахтёров ----------
+  const LB_MEDALS = ['🥇', '🥈', '🥉'];
+
+  async function loadLeaderboard() {
+    const list = $('leaderboardList');
+    if (!list) return;
+    if (!sb) {
+      list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Облако недоступно</div></div></div>';
+      return;
+    }
+    list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Загрузка...</div></div></div>';
+    try {
+      const { data, error } = await sb.from('players')
+        .select('tg_id, username, first_name, balance')
+        .lt('tg_id', 999000000) // исключаем тестовые браузерные аккаунты
+        .order('balance', { ascending: false })
+        .limit(10);
+      if (error) throw error;
+
+      list.innerHTML = '';
+      if (!data || !data.length) {
+        list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Пока нет шахтёров — стань первым!</div></div></div>';
+        return;
+      }
+
+      data.forEach((p, i) => {
+        const name = p.first_name || (p.username ? '@' + p.username : 'Шахтёр #' + p.tg_id);
+        const rank = i < 3 ? LB_MEDALS[i] : '#' + (i + 1);
+        const card = document.createElement('div');
+        card.className = 'card lb-row' + (p.tg_id === tgId ? ' me' : '');
+        card.innerHTML =
+          '<div class="lb-rank r' + (i < 3 ? (i + 1) : 'n') + '">' + rank + '</div>' +
+          '<div class="lb-name">' + escapeHtml(name) + '</div>' +
+          '<div class="lb-score">' + fmt(p.balance) + ' 💎</div>';
+        list.appendChild(card);
+      });
+    } catch (e) {
+      console.warn('[supabase] leaderboard:', e);
+      list.innerHTML = '<div class="card"><div class="card-info"><div class="card-desc">Не удалось загрузить топ</div></div></div>';
+    }
+  }
+
   // ---------- Игроки (рефералка) ----------
   function renderFriends() {
     $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?startapp=ref_' + tgId;
     refreshReferrals();
+    loadLeaderboard();
 
     const list = $('inviteList');
     list.innerHTML = '';
@@ -624,6 +672,11 @@
       if (tg && tg.shareURL) tg.shareURL(link, text);
       else if (navigator.share) navigator.share({ title: 'DiamondTap', text, url: link }).catch(() => {});
       else window.open('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text), '_blank');
+    });
+
+    $('btnRefreshLb').addEventListener('click', () => {
+      loadLeaderboard();
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
     });
   }
 

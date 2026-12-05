@@ -459,6 +459,47 @@ body::before {
 .ref-actions { display: flex; gap: 10px; }
 .ref-actions .btn { flex: 1; }
 
+/* ===== Таблица лидеров ===== */
+.lb-head { display: flex; align-items: center; justify-content: space-between; }
+.lb-head .sub-title { margin: 18px 0 10px; }
+
+.lb-row { gap: 10px; }
+.lb-rank {
+  width: 34px; flex-shrink: 0;
+  text-align: center;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lb-rank.r1 { color: var(--gold); text-shadow: 0 0 8px rgba(255, 209, 102, 0.7); }
+.lb-rank.r2 { color: #c8ccd2; text-shadow: 0 0 8px rgba(200, 204, 210, 0.6); }
+.lb-rank.r3 { color: #cd7f32; text-shadow: 0 0 8px rgba(205, 127, 50, 0.7); }
+
+.lb-name {
+  flex: 1; min-width: 0;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lb-score {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  color: var(--diamond);
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+
+.card.me {
+  border-color: rgba(0, 255, 255, 0.7);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.1),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.55),
+    0 3px 0 #000,
+    0 0 18px rgba(0, 255, 255, 0.35);
+  background: linear-gradient(90deg, rgba(0, 255, 255, 0.08), var(--panel) 40%);
+}
+
 /* ===== Нижняя навигация ===== */
 .bottom-nav {
   position: absolute;
