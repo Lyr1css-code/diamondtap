@@ -784,17 +784,18 @@ body::before {
 /* ===== v16: кирка, блоки, трещины, радужная руда ===== */
 .pickaxe {
   position: absolute;
-  right: -6px;
-  top: -14px;
-  width: 74px;
-  height: 74px;
+  right: -10px;
+  top: -18px;
+  width: 64px;
+  height: 64px;
   pointer-events: none;
   z-index: 6;
-  transform: rotate(-38deg);
+  transform: rotate(-14deg);
   transform-origin: 60% 80%;
   filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.55));
 }
 .pick-svg { width: 100%; height: 100%; display: block; }
+.pick-img { image-rendering: pixelated; object-fit: contain; }
 .pickaxe.swing .pick-svg { animation: pickSwing 0.11s ease-out; }
 .pickaxe.deny .pick-svg { animation: pickDeny 0.3s ease-out; }
 @keyframes pickSwing {
@@ -841,7 +842,9 @@ body::before {
   pointer-events: none;
   background-size: 100% 100%;
   background-repeat: no-repeat;
+  image-rendering: pixelated;
   z-index: 5;
+  opacity: 0.95;
 }
 
 .ore-block.block-break { animation: blockBreak 0.26s ease-in forwards; }

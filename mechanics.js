@@ -27,54 +27,21 @@ window.MineTapMechanics = (function () {
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  // ---------- Пиксельная кирка 16×16 (палитра Minecraft, тир -> цвет бойка) ----------
-  // light = блик по верхнему краю, main = основной, dark = тёмная обводка/низ
-  const PICK_HEAD = {
-    1: { light: '#B28E33', main: '#896727', dark: '#684E1E' }, // Деревянная
-    2: { light: '#B8B8B8', main: '#9A9A9A', dark: '#6E6E6E' }, // Каменная
-    3: { light: '#FFFFFF', main: '#D8D8D8', dark: '#8E8E8E' }, // Железная
-    4: { light: '#FDF55F', main: '#FCEE4B', dark: '#B28E11' }, // Золотая
-    5: { light: '#7CF3E6', main: '#33EBCB', dark: '#1AA394' }, // Алмазная
-    6: { light: '#655A5D', main: '#443A3B', dark: '#272122' }, // Незеритовая
+  // ---------- Кирка: аутентичные текстуры предметов Minecraft 1.20.4 ----------
+  const PICK_TEX = {
+    1: 'wooden', 2: 'stone', 3: 'iron',
+    4: 'golden', 5: 'diamond', 6: 'netherite',
   };
   const PICK_NAMES = { 1: 'Деревянная', 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
-  // Деревянная рукоять — всегда коричневая (как в Minecraft)
-  const HANDLE_DARK = '#493615';
-  const HANDLE_MID  = '#684E1E';
-  const HANDLE_LIGHT= '#896727';
 
   function pickaxeSVG(tier, skin) {
-    const c = PICK_HEAD[tier] || PICK_HEAD[1];
-    const light = skin === 'obsidian_pick' ? '#5a3d8f' : skin === 'emerald_vein' ? '#7dff8a' : c.light;
-    const main  = skin === 'obsidian_pick' ? '#3b2a63' : skin === 'emerald_vein' ? '#2ecc71' : c.main;
-    const dark  = skin ? 'rgba(0,0,0,.45)' : c.dark;
-    // Сетка 16×16: изогнутый боёк вверху справа, диагональная рукоять вниз-влево
-    return '<svg viewBox="0 0 16 16" class="pick-svg" shape-rendering="crispEdges" aria-hidden="true">' +
-      // --- БОЁК (светлый верх, основной, тёмные концы/низ) ---
-      '<rect x="4" y="0" width="8" height="1" fill="' + light + '"/>' +
-      '<rect x="3" y="1" width="10" height="2" fill="' + main + '"/>' +
-      '<rect x="3" y="1" width="2" height="1" fill="' + dark + '"/>' +
-      '<rect x="11" y="1" width="2" height="1" fill="' + dark + '"/>' +
-      '<rect x="2" y="3" width="2" height="2" fill="' + dark + '"/>' +
-      '<rect x="4" y="3" width="8" height="1" fill="' + main + '"/>' +
-      '<rect x="12" y="3" width="2" height="2" fill="' + dark + '"/>' +
-      '<rect x="3" y="4" width="1" height="1" fill="' + dark + '"/>' +
-      '<rect x="12" y="4" width="1" height="1" fill="' + dark + '"/>' +
-      // --- РУКОЯТЬ (диагональ, 3 оттенка дерева) ---
-      '<rect x="6" y="4" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="7" y="4" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
-      '<rect x="5" y="6" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
-      '<rect x="6" y="6" width="1" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="4" y="8" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="5" y="8" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
-      '<rect x="3" y="10" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
-      '<rect x="4" y="10" width="1" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="2" y="12" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="3" y="12" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
-      '<rect x="1" y="14" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
-      // наконечник рукояти
-      '<rect x="1" y="15" width="1" height="1" fill="' + HANDLE_DARK + '"/>' +
-      '</svg>';
+    const tex = PICK_TEX[tier] || PICK_TEX[1];
+    // Скины-лимитки: цветовой фильтр поверх базовой текстуры тира
+    let filter = '';
+    if (skin === 'obsidian_pick') filter = ' hue-rotate(250deg) saturate(1.6) brightness(0.75)';
+    else if (skin === 'emerald_vein') filter = ' hue-rotate(90deg) saturate(1.8) brightness(1.1)';
+    return '<img class="pick-svg pick-img" src="assets/pickaxes/' + tex + '.png" alt="" ' +
+      'style="image-rendering:pixelated' + (filter ? ';filter:' + filter + '"' : '"') + ' draggable="false">';
   }
 
   function pickSkin() {
@@ -86,26 +53,10 @@ window.MineTapMechanics = (function () {
     return null;
   }
 
-  // ---------- Трещины destroy_stage_0..9: радиальные пиксельные разломы от центра ----------
-  const CRACK_LINES = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; // stage 0..11 -> число разломов
+  // ---------- Трещины: настоящие текстуры destroy_stage_0..9 из Minecraft ----------
   function crackURI(stage) {
-    let parts = '';
-    const lines = CRACK_LINES[Math.min(stage, CRACK_LINES.length - 1)] || 0;
-    // Разломы из центра (50,50) к краям под разными углами — как в Minecraft
-    for (let i = 0; i < lines; i++) {
-      const ang = (i / Math.max(1, lines)) * Math.PI * 2 + stage * 0.7;
-      const len = 42 + ((i * 13 + stage * 7) % 18); // длина до края/за край
-      const ex = 50 + Math.cos(ang) * len;
-      const ey = 50 + Math.sin(ang) * len;
-      // изломанная трещина: центр -> середина со смещением -> конец
-      const mx = 50 + Math.cos(ang + 0.35) * len * 0.55 + ((i * 7 + stage * 3) % 9 - 4);
-      const my = 50 + Math.sin(ang + 0.35) * len * 0.55 + ((i * 5 + stage * 11) % 9 - 4);
-      const pts = '50,50 ' + mx.toFixed(1) + ',' + my.toFixed(1) + ' ' + ex.toFixed(1) + ',' + ey.toFixed(1);
-      parts += '<polyline points="' + pts + '" fill="none" stroke="rgba(0,0,0,.72)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>';
-      parts += '<polyline points="' + pts + '" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" transform="translate(1.4,1.4)"/>';
-    }
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' + parts + '</svg>';
-    return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+    const s = Math.max(0, Math.min(9, stage | 0));
+    return 'url("assets/cracks/stage_' + s + '.png")';
   }
 
   // ---------- Блок руды ----------
@@ -113,7 +64,7 @@ window.MineTapMechanics = (function () {
     const st = ctx.state;
     const L = ctx.league();
     if (!st.block || st.block.maxHp !== L.blockHp || st.block.leagueIdx !== ctx.leagueIndex()) {
-      st.block = { hp: L.blockHp, maxHp: L.blockHp, leagueIdx: ctx.leagueIndex() };
+      st.block = { hp: L.blockHp, maxHp: L.blockHp, leagueIdx: ctx.leagueIndex(), dead: false };
       updateCracks(0);
       updateHpBar();
     }
@@ -123,7 +74,7 @@ window.MineTapMechanics = (function () {
   function newBlock() {
     const st = ctx.state;
     const L = ctx.league();
-    st.block = { hp: L.blockHp, maxHp: L.blockHp, leagueIdx: ctx.leagueIndex() };
+    st.block = { hp: L.blockHp, maxHp: L.blockHp, leagueIdx: ctx.leagueIndex(), dead: false };
     updateCracks(0);
     updateHpBar();
     if (els.oreBlock) {
@@ -282,6 +233,9 @@ window.MineTapMechanics = (function () {
     const L = ctx.league();
     const block = ensureBlock();
 
+    // Блок уже сломан и ждёт респавна — тапы в окне анимации не дают награду
+    if (block.dead) return true;
+
     // Жёсткая привязка: тир кирки должен соответствовать лиге блока
     const myTier = st.pickaxeTier || 1;
     if (myTier < L.pickTier) {
@@ -333,6 +287,7 @@ window.MineTapMechanics = (function () {
   function onBreak(x, y) {
     const st = ctx.state;
     const L = ctx.league();
+    st.block.dead = true; // блок «мёртв» до респавна — защита от повторных наград за спам-клики
     const reward = blockReward(L);
 
     // Магнит пёрлов: только Алмазная/Незеритовая лига
