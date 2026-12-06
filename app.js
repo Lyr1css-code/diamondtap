@@ -57,17 +57,17 @@
 
   // Иконки «Верстака» — официальные текстуры предметов Minecraft (assets/*.png)
   const UPGRADES = [
-    { id: 'sharpness', icon: 'diamond_pickaxe', title: 'Острота кирки', baseCost: 500, growth: 1.45, max: 50, kind: 'sharp' },
-    { id: 'wagon', icon: 'chest_minecart', title: 'Вагонетка', baseCost: 1500, growth: 1.38, max: 100, kind: 'rate', rate: 12 },
-    { id: 'steam', icon: 'anvil', title: 'Паровой бур', baseCost: 25000, growth: 1.40, max: 100, kind: 'rate', rate: 180 },
-    { id: 'redstone', icon: 'iron_chestplate', title: 'Редстоун-завод', baseCost: 400000, growth: 1.42, max: 100, kind: 'rate', rate: 2800 },
-    { id: 'beacon', icon: 'beacon', title: 'Маяк', baseCost: 5000000, growth: 1.48, max: 100, kind: 'rate', rate: 35000, manual: true },
-    { id: 'maxEnergy', icon: 'iron_chestplate', title: 'Прочность', baseCost: 800, growth: 1.40, max: 100, kind: 'energy', per: 250 },
-    { id: 'regen', icon: 'anvil', title: 'Регенерация', baseCost: 1200, growth: 1.45, max: 100, kind: 'regen', per: 2 },
+    { id: 'sharpness', icon: 'diamond_pickaxe', title: 'Острота кирки', baseCost: 400, growth: 1.45, max: 50, kind: 'sharp' },
+    { id: 'wagon', icon: 'chest_minecart', title: 'Вагонетка', baseCost: 1200, growth: 1.38, max: 100, kind: 'rate', rate: 12 },
+    { id: 'steam', icon: 'anvil', title: 'Паровой бур', baseCost: 20000, growth: 1.40, max: 100, kind: 'rate', rate: 180 },
+    { id: 'redstone', icon: 'iron_chestplate', title: 'Редстоун-завод', baseCost: 320000, growth: 1.42, max: 100, kind: 'rate', rate: 2800 },
+    { id: 'beacon', icon: 'beacon', title: 'Маяк', baseCost: 4000000, growth: 1.48, max: 100, kind: 'rate', rate: 35000, manual: true },
+    { id: 'maxEnergy', icon: 'iron_chestplate', title: 'Прочность', baseCost: 650, growth: 1.40, max: 100, kind: 'energy', per: 250 },
+    { id: 'regen', icon: 'anvil', title: 'Регенерация', baseCost: 1000, growth: 1.45, max: 100, kind: 'regen', per: 2 },
   ];
 
   // Цены кирок по тирам (руда). Тир 1 — стартовая деревянная.
-  const PICKAXE_COSTS = { 2: 12000, 3: 120000, 4: 1200000, 5: 12000000, 6: 100000000 };
+  const PICKAXE_COSTS = { 2: 9000, 3: 90000, 4: 900000, 5: 9000000, 6: 75000000 };
   // Урон кирки по тиру — независим от руды
   const PICKAXE_DMG = { 1: 1, 2: 4, 3: 15, 4: 55, 5: 210, 6: 800 };
   const PICKAXE_NAMES = { 1: 'Деревянная', 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
@@ -413,7 +413,7 @@
       t.className = 'toast';
       document.body.appendChild(t);
     }
-    t.textContent = msg;
+    t.textContent = String(msg).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     t.classList.add('show');
     clearTimeout(t._hideTimer);
     t._hideTimer = setTimeout(() => t.classList.remove('show'), 2600);
