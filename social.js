@@ -88,11 +88,21 @@ window.MineTapSocial = (function () {
     if (ctx.state.balance < SQUAD_CREATE_COST) { toast('Нужно ' + ctx.fmt(SQUAD_CREATE_COST) + ' руды для создания сквада'); return; }
     btn.disabled = true;
     try {
-      const res = await ctx.spendBalance(SQUAD_CREATE_COST, 'Создание сквада: ' + name);
-      if (!res.ok) { toast(res.error || 'Не удалось создать сквад'); return; }
+      // Сервер сам списывает 100 000 и возвращает new_balance — двойного списания нет
       const { data, error } = await ctx.sb.rpc('create_squad', { p_user_id: ctx.tgId, p_name: name });
-      if (error) { toast('Сквад создан, но серверная часть недоступна: ' + error.message); }
-      else if (data && data.ok) toast('🛡️ Сквад "' + name + '" создан!');
+      if (error) {
+        // Фолбэк для старой схемы без списания на сервере
+        const res = await ctx.spendBalance(SQUAD_CREATE_COST, 'Создание сквада: ' + name);
+        if (!res.ok) { toast(res.error || 'Не удалось создать сквад'); return; }
+        toast('Сквад создан (старый режим списания)');
+      } else if (data && data.ok) {
+        if (typeof data.new_balance === 'number' && ctx.adoptServerBalance) ctx.adoptServerBalance(data.new_balance);
+        toast('🛡️ Сквад "' + name + '" создан!');
+        ctx.state.squadId = data.squad_id;
+      } else {
+        toast(data.error || 'Не удалось создать сквад');
+        return;
+      }
       ctx.save();
       if (ctx.dbUpsert) ctx.dbUpsert();
       renderSquadBlock();
@@ -115,11 +125,20 @@ window.MineTapSocial = (function () {
     if (ctx.state.balance < amount) { toast('Недостаточно руды'); return; }
     btn.disabled = true;
     try {
-      const res = await ctx.spendBalance(amount, 'Пожертвование в сквад');
-      if (!res.ok) { toast(res.error || 'Ошибка'); return; }
+      // Сервер сам списывает баланс и пополняет казну (level растёт от treasury)
       const { data, error } = await ctx.sb.rpc('donate_squad', { p_user_id: ctx.tgId, p_amount: amount });
-      if (error) { toast('Пожертвование записано локально, сервер недоступен'); }
-      else if (data && data.ok) toast('💰 +' + ctx.fmt(amount) + ' в казну сквада!');
+      if (error) {
+        // Фолбэк для старой схемы: списание через spend_balance
+        const res = await ctx.spendBalance(amount, 'Пожертвование в сквад');
+        if (!res.ok) { toast(res.error || 'Ошибка'); return; }
+        toast('Пожертвование записано локально, сервер недоступен');
+      } else if (data && data.ok) {
+        if (typeof data.new_balance === 'number' && ctx.adoptServerBalance) ctx.adoptServerBalance(data.new_balance);
+        toast('💰 +' + ctx.fmt(amount) + ' в казну сквада!');
+      } else {
+        toast(data.error || 'Ошибка');
+        return;
+      }
       ctx.save();
       if (ctx.dbUpsert) ctx.dbUpsert();
       renderSquadBlock();
