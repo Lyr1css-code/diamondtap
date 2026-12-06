@@ -234,8 +234,13 @@ window.MineTapMechanics = (function () {
     const L = ctx.league();
     const block = ensureBlock();
 
-    // Блок уже сломан и ждёт респавна — тапы в окне анимации не дают награду
-    if (block.dead) return true;
+    // Блок уже сломан и ждёт респавна — награды нет, но даём визуальный отклик,
+    // чтобы спам-клики не ощущались «мёртвыми»
+    if (block.dead) {
+      swingPickaxe();
+      if (e && e.clientX) spawnPixels(e.clientX, e.clientY, rainbow.active, 3);
+      return true;
+    }
 
     // Жёсткая привязка: тир кирки должен соответствовать лиге блока
     const myTier = st.pickaxeTier || 1;
@@ -488,6 +493,13 @@ window.MineTapMechanics = (function () {
     bb.id = 'boostsBar';
     wrap.parentNode.insertBefore(bb, wrap);
     els.boostsBar = bb;
+
+    // Прелоад текстур: трещины всех 10 стадий и кирки всех тиров —
+    // иначе каждый новый stage_N.png подгружается с задержкой после удара
+    for (let i = 0; i <= 9; i++) { const im = new Image(); im.src = 'assets/cracks/stage_' + i + '.png'; }
+    for (const t of ['wooden', 'stone', 'iron', 'golden', 'diamond', 'netherite']) {
+      const im = new Image(); im.src = 'assets/pickaxes/' + t + '.png';
+    }
 
     // Первичный блок
     ensureBlock();
