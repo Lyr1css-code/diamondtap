@@ -1382,17 +1382,32 @@
     return 'https://t.me/share/url?url=' + encodeURIComponent(link) +
       '&text=' + encodeURIComponent('🎁 Лови чек на ' + fmt(amount) + ' руды в MineTap!');
   }
+  function myChecksCache() {
+    try { return JSON.parse(localStorage.getItem('myChecks') || '[]'); } catch (e) { return []; }
+  }
+  function myChecksCacheSet(list) {
+    try { localStorage.setItem('myChecks', JSON.stringify(list.slice(0, 20))); } catch (e) {}
+  }
   async function loadChecks() {
     const box = $('checksList');
     if (!box) return;
     if (!sb || tgId == null) { box.innerHTML = ''; return; }
+    let rows = [];
     try {
       const { data, error } = await sb.from('checks')
         .select('code,status,creator_id,amount_per_use,max_uses,used_count,created_at')
         .eq('creator_id', tgId).eq('status', 'active')
         .order('created_at', { ascending: false }).limit(10);
-      if (error) throw error;
-      const rows = data || [];
+      if (!error && data) rows = data;
+    } catch (e) { /* RLS может скрывать таблицу — ниже фолбэк */ }
+    // Фолбэк: локальный кэш созданных чеков (REST checks закрыт RLS для anon)
+    if (!rows.length) {
+      const cache = myChecksCache().filter((c) => c && c.code);
+      // отбрасываем чеки, которые уже не активны (отменены/зачейчены — статус неизвестен, но код исчезает после успешной отмены)
+      rows = cache.map((c) => ({
+        code: c.code, amount_per_use: c.amount, max_uses: 1, used_count: 0, created_at: c.created_at || '',
+      }));
+    }
       if (!rows.length) { box.innerHTML = '<p class="ref-desc" style="margin-top:6px">Активных чеков нет</p>'; return; }
       box.innerHTML = rows.map((c) => {
         const per = c.amount_per_use || 0;
@@ -1439,6 +1454,10 @@
       if (data && data.ok) {
         if (typeof data.new_balance === 'number') adoptServerBalance(data.new_balance);
         else state.balance -= amount;
+        // Кэшируем чек локально — REST checks недоступен anon-ключу (RLS)
+        const cache = myChecksCache();
+        cache.unshift({ code: data.code, amount: data.amount || amount, created_at: new Date().toISOString() });
+        myChecksCacheSet(cache);
         logLocalTx('check_create', 'Создан чек на ' + fmt(amount), -amount);
         save();
         $('checkAmount').value = '';
@@ -1467,6 +1486,7 @@
       if (error) throw error;
       if (data && data.ok !== false) {
         if (data && typeof data.new_balance === 'number') adoptServerBalance(data.new_balance);
+        myChecksCacheSet(myChecksCache().filter((c) => c && c.code !== code));
         logLocalTx('check_cancel', 'Чек отменён, руда возвращена', (data && data.amount) || 0);
         save();
         renderHeader();
@@ -1496,6 +1516,7 @@
       if (error) throw error;
       if (data && data.ok) {
         if (typeof data.new_balance === 'number') adoptServerBalance(data.new_balance);
+        myChecksCacheSet(myChecksCache().filter((c) => c && c.code !== sp));
         logLocalTx('check_claim', 'Активирован чек на ' + fmt(data.amount || 0), data.amount || 0);
         save();
         renderAll();
