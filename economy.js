@@ -178,24 +178,30 @@ window.MineTapEconomy = (function () {
   function questDone(q) { return questProgress(q) >= q.need; }
   function questClaimed(q) { return !!(ctx.state.quests && ctx.state.quests.claimed && ctx.state.quests.claimed[q.id]); }
   function questReward(q) {
-    if (q.rewardItem === 'pearl') return '1 🟣';
+    if (q.rewardItem === 'pearl') return (ctx.pearlIcon ? ctx.pearlIcon(12) : '1 🟣') + ' пёрл';
     return ctx.fmt(q.rewardMult * ctx.curLeague().blockReward) + ' ' + ctx.curItem();
   }
 
   function claimQuest(q) {
     if (!questDone(q) || questClaimed(q)) return;
     ctx.ensureQuestsDay();
-    ctx.state.quests.claimed[q.id] = true;
+    if (!ctx.state.quests.claimed) ctx.state.quests.claimed = {};
+    ctx.state.quests.claimed[q.id] = true; // сразу блокируем повторный клик
+    let rewardText;
     if (q.rewardItem === 'pearl') {
       ctx.state.pearls = (ctx.state.pearls || 0) + 1;
+      rewardText = (ctx.pearlIcon ? ctx.pearlIcon(12) : '1 🟣') + ' Эндер-пёрл';
     } else {
-      ctx.earnOre(q.rewardMult * ctx.curLeague().blockReward);
+      const oreReward = q.rewardMult * ctx.curLeague().blockReward;
+      ctx.earnOre(oreReward);
+      rewardText = '+' + ctx.fmt(oreReward) + ' ' + ctx.curItem();
     }
-    ctx.logLocalTx('quest', 'Квест: ' + q.title, q.rewardItem === 'pearl' ? 0 : q.rewardMult * ctx.curLeague().blockReward);
+    ctx.logLocalTx('quest', 'Квест: ' + q.title + ' — ' + rewardText, q.rewardItem === 'pearl' ? 0 : q.rewardMult * ctx.curLeague().blockReward);
     haptic('success');
     ctx.save();
+    if (ctx.dbUpsert) ctx.dbUpsert(); // quest_progress + баланс/пёрлы сразу в Supabase
     ctx.renderAll();
-    toast('✅ Квест выполнен: ' + q.title);
+    toast('✅ Квест получен: ' + rewardText);
   }
 
   function renderQuests(list) {
@@ -217,7 +223,7 @@ window.MineTapEconomy = (function () {
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' +
           '<span class="task-reward">' + questReward(q) + '</span>' +
           (claimed
-            ? '<span class="task-done">✓ ЗАБРАНО</span>'
+            ? '<span class="task-done">✅ ПОЛУЧЕНО</span>'
             : '<button class="btn buy-btn" ' + (done ? '' : 'disabled') + '>ЗАБРАТЬ</button>') +
         '</div>';
       const btn = card.querySelector('button');

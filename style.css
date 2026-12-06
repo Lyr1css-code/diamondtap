@@ -974,3 +974,7 @@ body::before {
 
 /* ===== v16: универсальное скрытие ===== */
 .hidden { display: none !important; }
+
+/* ===== v18: квесты — гарантия кликабельности кнопки ===== */
+.quest-card .buy-btn { pointer-events: auto; position: relative; z-index: 2; }
+.quest-card { position: relative; }
