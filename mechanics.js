@@ -97,7 +97,10 @@ window.MineTapMechanics = (function () {
     const st = ctx.state;
     const L = ctx.league();
     const b = st.block;
-    const broken = !b || !isFinite(b.hp) || !isFinite(b.maxHp) || !(b.maxHp > 0) ||
+    // «Мёртвый» блок живёт только 260мс анимации слома; если dead завис (старый сейв,
+    // сбой исключения) — воскрешаем автоматически, иначе блок невозможно пробить никогда
+    const stuckDead = !!(b && b.dead && (!b.deadAt || Date.now() - b.deadAt > 2000));
+    const broken = !b || stuckDead || !isFinite(b.hp) || !isFinite(b.maxHp) || !(b.maxHp > 0) ||
       b.maxHp !== L.blockHp || b.leagueIdx !== ctx.leagueIndex();
     if (broken) {
       st.block = { hp: L.blockHp, maxHp: L.blockHp, leagueIdx: ctx.leagueIndex(), dead: false };
@@ -244,12 +247,16 @@ window.MineTapMechanics = (function () {
         const gy = y + vy * t + 0.0018 * t * t; // g ≈ 3.6 px/ms^2 в пересчёте
         frames.push({ transform: 'translate(' + (gx - x) + 'px,' + (gy - y) + 'px) scale(' + (1 - s / steps * 0.5) + ')', opacity: s === steps ? 0 : 1 });
       }
-      if (p.animate) {
-        p.animate(frames, { duration: dur, easing: 'linear' }).onfinish = () => p.remove();
-      } else {
-        p.style.animation = 'pxpFly .6s steps(6) forwards';
-        setTimeout(() => p.remove(), 650);
-      }
+      try {
+        if (p.animate) {
+          const anim = p.animate(frames, { duration: dur, easing: 'linear' });
+          if (anim && 'onfinish' in anim) anim.onfinish = () => p.remove();
+          else setTimeout(() => p.remove(), dur + 50);
+        } else {
+          p.style.animation = 'pxpFly .6s steps(6) forwards';
+          setTimeout(() => p.remove(), 650);
+        }
+      } catch (e) { p.remove(); }
     }
   }
 
@@ -315,6 +322,7 @@ window.MineTapMechanics = (function () {
     const st = ctx.state;
     const L = ctx.league();
     st.block.dead = true; // блок «мёртв» до респавна — защита от повторных наград за спам-клики
+    st.block.deadAt = Date.now(); // метка времени для самолечения зависшего dead-флага
     const reward = blockReward(L);
 
     // Магнит пёрлов: только Алмазная/Незеритовая лига

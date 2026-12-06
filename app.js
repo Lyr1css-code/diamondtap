@@ -667,7 +667,10 @@
           squadId: data.squadId || null,
           quests: data.quests || { day: '', blocks: 0, rainbow: 0, transfers: 0, claimed: {} },
           boosts: data.boosts || { powerUntil: 0, speedUntil: 0, allUntil: 0, rainbowBlocks: 0 },
-          block: data.block || null,
+          // Блок не восстанавливаем «мёртвым» — dead:true в сейве навсегда блокировал удары
+          block: (data.block && data.block.dead !== true && data.block.hp > 0 &&
+            isFinite(data.block.hp) && isFinite(data.block.maxHp) && data.block.maxHp > 0)
+            ? data.block : null,
           boss: data.boss || { hp: 10000000, myDamage: 0 },
         });
         if ((state.upgrades.regen || 0) > 100) state.upgrades.regen = 100;
