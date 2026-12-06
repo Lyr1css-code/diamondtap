@@ -21,6 +21,7 @@ window.MineTapMechanics = (function () {
   const rainbow = { active: false, endsAt: 0, blocksLeft: 0, nextAt: 0 };
   const els = {};
   let hitCount = 0;
+  let lastCrit = false;
   let lastBoostRender = 0;
   let lastLeagueIdx = -1;
   let lastPickKey = '';
@@ -134,8 +135,10 @@ window.MineTapMechanics = (function () {
     if (boosts.power) dmg *= 2;
     if (rainbow.active) dmg *= 1.5;
     const blast = (st.enchants && st.enchants.blast) || 0;
-    if (blast > 0 && hitCount > 0 && hitCount % 10 === 0) dmg *= (3 + blast);
-    return Math.max(1, Math.round(dmg));
+    lastCrit = blast > 0 && hitCount > 0 && hitCount % 10 === 0;
+    if (lastCrit) dmg *= (3 + blast);
+    // Без Math.round: иначе урон 1 × 1.4 (острота) округлялся до 1 и прокачка не работала
+    return Math.max(1, dmg);
   }
 
   function blockReward(L) {
@@ -266,14 +269,14 @@ window.MineTapMechanics = (function () {
     hitCount++;
 
     const dmg = hitDamage(L);
-    const wasCrit = dmg > pickDmg();
+    const wasCrit = lastCrit;
     block.hp -= dmg;
 
     swingPickaxe();
     const cx = e && e.clientX ? e.clientX : window.innerWidth / 2;
     const cy = e && e.clientY ? e.clientY : window.innerHeight / 2;
     spawnPixels(cx, cy, rainbow.active, 6); // 6 пиксельных осколков за удар
-    spawnFloat(cx, cy, '-' + ctx.fmt(dmg) + (wasCrit ? ' 💥' : ''), wasCrit ? 'crit' : '');
+    spawnFloat(cx, cy, '-' + (dmg % 1 ? dmg.toFixed(1) : ctx.fmt(dmg)) + (wasCrit ? ' 💥' : ''), wasCrit ? 'crit' : '');
     if (ctx.haptic) ctx.haptic('light');
 
     if (block.hp <= 0) {
