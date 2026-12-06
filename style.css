@@ -830,6 +830,9 @@ body::before {
   background: linear-gradient(180deg, #7dff8a, #2ecc71);
   transition: width 0.12s ease-out;
 }
+.block-hp-fill.hp-high { background: linear-gradient(180deg, #7dff8a, #2ecc71); }
+.block-hp-fill.hp-mid  { background: linear-gradient(180deg, #ffd166, #ff8c00); }
+.block-hp-fill.hp-low  { background: linear-gradient(180deg, #ff6b6b, #e03131); }
 .block-hp-text {
   position: absolute;
   inset: 0;

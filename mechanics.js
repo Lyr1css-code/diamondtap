@@ -116,7 +116,11 @@ window.MineTapMechanics = (function () {
     const b = ctx.state.block;
     const pct = b && b.maxHp ? Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100)) : 100;
     els.hpFill.style.width = pct.toFixed(1) + '%';
-    if (els.hpText) els.hpText.textContent = b ? Math.max(0, Math.ceil(b.hp)) + ' / ' + b.maxHp : '';
+    // Цвет шкалы: зелёный >50%, жёлто-оранжевый 20–50%, красный <20%
+    els.hpFill.className = 'block-hp-fill ' + (pct > 50 ? 'hp-high' : pct >= 20 ? 'hp-mid' : 'hp-low');
+    if (els.hpText && b) {
+      els.hpText.textContent = '❤️ ' + ctx.fmt(Math.max(0, Math.ceil(b.hp))) + ' / ' + ctx.fmt(b.maxHp) + ' HP';
+    }
   }
 
   // ---------- Урон и награда ----------
@@ -129,7 +133,7 @@ window.MineTapMechanics = (function () {
   function hitDamage(L) {
     const st = ctx.state;
     const sharp = 1 + 0.2 * ((st.upgrades && st.upgrades.sharpness) || 0);
-    const beacon = 1 + 0.2 * ((st.upgrades && st.upgrades.beacon) || 0);
+    const beacon = 1 + 0.15 * ((st.upgrades && st.upgrades.beacon) || 0);
     const boosts = ctx.getBoosts ? ctx.getBoosts() : {};
     let dmg = pickDmg() * sharp * beacon;
     if (boosts.power) dmg *= 2;
@@ -145,7 +149,7 @@ window.MineTapMechanics = (function () {
     const st = ctx.state;
     const up = st.upgrades || {};
     let r = L.blockReward * L.pickMult;
-    r *= 1 + 0.2 * (up.beacon || 0);          // Маяк: +20% ручной добычи за уровень
+    r *= 1 + 0.15 * (up.beacon || 0);          // Маяк: +15% ручной добычи за уровень
     r *= 1 + 0.5 * (st.netherStars || 0);     // ⭐ Звёзды Нижнего мира: +50% ко всему доходу
     if (ctx.squadMult) r *= ctx.squadMult();  // 🛡️ Сквад: +5%/ур. к добыче
     const boosts = ctx.getBoosts ? ctx.getBoosts() : {};
@@ -254,16 +258,7 @@ window.MineTapMechanics = (function () {
       return true;
     }
 
-    // Энергия
-    if (!(ctx.spendEnergy && ctx.spendEnergy(1))) {
-      denyPickaxe();
-      if (els.oreBlock) {
-        els.oreBlock.style.animation = 'none';
-        els.oreBlock.offsetHeight;
-        els.oreBlock.style.animation = '';
-      }
-      return true;
-    }
+    // v34: энергия удалена — удары по блоку без ограничений
 
     st.totalTaps = (st.totalTaps || 0) + 1;
     hitCount++;
@@ -288,7 +283,6 @@ window.MineTapMechanics = (function () {
 
     ctx.save();
     ctx.renderHeader();
-    ctx.renderEnergy();
     return true;
   }
 

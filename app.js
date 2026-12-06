@@ -58,12 +58,10 @@
   // Иконки «Верстака» — официальные текстуры предметов Minecraft (assets/*.png)
   const UPGRADES = [
     { id: 'sharpness', icon: 'diamond_pickaxe', title: 'Острота кирки', baseCost: 400, growth: 1.45, max: 50, kind: 'sharp' },
-    { id: 'wagon', icon: 'chest_minecart', title: 'Вагонетка', baseCost: 1200, growth: 1.38, max: 100, kind: 'rate', rate: 12 },
-    { id: 'steam', icon: 'anvil', title: 'Паровой бур', baseCost: 20000, growth: 1.40, max: 100, kind: 'rate', rate: 180 },
-    { id: 'redstone', icon: 'iron_chestplate', title: 'Редстоун-завод', baseCost: 320000, growth: 1.42, max: 100, kind: 'rate', rate: 2800 },
-    { id: 'beacon', icon: 'beacon', title: 'Маяк', baseCost: 4000000, growth: 1.48, max: 100, kind: 'rate', rate: 35000, manual: true },
-    { id: 'maxEnergy', icon: 'iron_chestplate', title: 'Прочность', baseCost: 650, growth: 1.40, max: 100, kind: 'energy', per: 250 },
-    { id: 'regen', icon: 'anvil', title: 'Регенерация', baseCost: 1000, growth: 1.45, max: 100, kind: 'regen', per: 2 },
+    { id: 'wagon', icon: 'chest_minecart', title: 'Вагонетка', baseCost: 2500, growth: 1.42, max: 100, kind: 'rate', rate: 2.5 },
+    { id: 'steam', icon: 'anvil', title: 'Паровой бур', baseCost: 40000, growth: 1.45, max: 100, kind: 'rate', rate: 35 },
+    { id: 'redstone', icon: 'iron_chestplate', title: 'Редстоун-завод', baseCost: 650000, growth: 1.48, max: 100, kind: 'rate', rate: 520 },
+    { id: 'beacon', icon: 'beacon', title: 'Маяк', baseCost: 8000000, growth: 1.52, max: 100, kind: 'rate', rate: 6000, manual: true },
   ];
 
   // Цены кирок по тирам (руда). Тир 1 — стартовая деревянная.
@@ -141,12 +139,11 @@
     { count: 25, reward: 8000, pearls: 5 },
   ];
 
-  const OFFLINE_CAP_SEC = 4 * 3600; // до 4 часов
+  const OFFLINE_CAP_SEC = 2 * 3600; // до 2 часов
 
   // ---------- Состояние ----------
   const state = {
     balance: 0,
-    energy: 500,
     upgrades: {},
     tasksDone: {},
     daily: { lastClaim: 0, streak: 0 }, // lastClaim — ms epoch, источник истины: Supabase
@@ -222,13 +219,7 @@
     state.balance += n;
   }
 
-  // Списание энергии за удар кирки (вызывается из mechanics.js)
-  function spendEnergy(n) {
-    n = Number(n) || 1;
-    if (state.energy < n) return false;
-    state.energy -= n;
-    return true;
-  }
+  // v34: энергия удалена — удары по блоку без ограничений, шкала показывает HP блока
 
   let soundOn = true;
   try { soundOn = localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) {}
@@ -333,10 +324,7 @@
     state.boosts[key] = Date.now() + minutes * 60000;
   }
 
-  const MAX_ENERGY_REGEN = 5; // максимум 5 энергии/сек
   function tapPower() { return PICKAXE_DMG[state.pickaxeTier || 1] || 1; } // урон кирки по её тиру
-  function maxEnergy() { return 500 + upgradeLevel('maxEnergy') * 250; }
-  function regenPerSec() { return Math.min(MAX_ENERGY_REGEN, 1 + upgradeLevel('regen') * 2); }
 
   function starMult() { return 1 + 0.5 * (state.netherStars || 0); }
   function squadMult() { return 1 + 0.05 * (state.squadLevel || 0); }
@@ -357,7 +345,7 @@
   function manualReward() {
     const L = curLeague();
     let r = L.blockReward * L.pickMult;
-    r *= 1 + 0.2 * upgradeLevel('beacon');
+    r *= 1 + 0.15 * upgradeLevel('beacon');
     r *= starMult() * squadMult();
     return Math.floor(r);
   }
@@ -502,10 +490,10 @@
       first_name: user ? (user.first_name || null) : null,
       photo_url: user ? (user.photo_url || null) : null,
       balance: Math.floor(state.balance),
-      energy: Math.floor(state.energy),
-      max_energy: maxEnergy(),
+      energy: 500, // v34: энергия удалена из игры — колонка оставлена для совместимости схемы
+      max_energy: 500,
       tap_power: tapPower(),
-      regen_rate: regenPerSec(),
+      regen_rate: 0,
       passive_income: Math.round(passivePerSec()),
       upgrades: state.upgrades,
       completed_tasks: state.tasksDone,
@@ -569,6 +557,27 @@
     dbTimer = setTimeout(() => { dbTimer = null; dbUpsert(); }, 2500);
   }
 
+  // v34: сохранение при сворачивании/закрытии Mini App.
+  // keepalive:true позволяет fetch дожить после выгрузки страницы в Telegram WebView —
+  // иначе последние ~2.5с прогресса (дебаунс dbUpsert) терялись.
+  function dbUpsertKeepalive() {
+    save();
+    if (!sb || tgId == null) return;
+    try {
+      fetch(SUPABASE_URL + '/rest/v1/players?on_conflict=tg_id', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+          'Prefer': 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify(playerPayload()),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
   // Загрузка/создание профиля в облаке + рефералка + офлайн-доход по last_seen
   async function initCloud() {
     if (!sb || tgId == null) return;
@@ -603,7 +612,6 @@
 
       // Облако — источник истины (серверные поля имеют абсолютный приоритет)
       if (typeof data.balance === 'number') { serverBalance = data.balance; state.balance = data.balance; }
-      if (typeof data.energy === 'number') state.energy = data.energy;
       if (data.upgrades && typeof data.upgrades === 'object') state.upgrades = data.upgrades;
       if (data.completed_tasks && typeof data.completed_tasks === 'object' && !Array.isArray(data.completed_tasks)) state.tasksDone = data.completed_tasks;
       if ((state.upgrades.regen || 0) > 100) state.upgrades.regen = 100;
@@ -620,7 +628,7 @@
       if (data.enchants && typeof data.enchants === 'object') {
         state.enchants = Object.assign({ luck: 0, blast: 0, magnet: 0 }, state.enchants, data.enchants);
       }
-      if (Array.isArray(data.owned_skins)) state.ownedSkins = data.owned_skins;
+      if (Array.isArray(data.owned_skins)) state.ownedSkins = normalizeSkins(data.owned_skins);
       if (data.squad_id !== undefined && data.squad_id !== null) state.squadId = data.squad_id;
       if (data.quest_progress && typeof data.quest_progress === 'object') {
         state.quests = Object.assign(state.quests, data.quest_progress);
@@ -644,6 +652,20 @@
     } catch (e) {}
   }
 
+  // Единый формат owned_skins: строка "slug" или объект {slug,serial} -> {slug, serial}, без дублей
+  function normalizeSkins(raw) {
+    const seen = new Set();
+    const out = [];
+    for (const s of (Array.isArray(raw) ? raw : [])) {
+      const slug = typeof s === 'string' ? s : (s && s.slug);
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      const serial = (s && typeof s === 'object' && typeof s.serial === 'number') ? s.serial : 0;
+      out.push({ slug: slug, serial: serial });
+    }
+    return out;
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -651,7 +673,6 @@
         const data = JSON.parse(raw);
         Object.assign(state, {
           balance: data.balance || 0,
-          energy: data.energy !== undefined ? data.energy : 500,
           upgrades: data.upgrades || {},
           tasksDone: data.tasksDone || {},
           referrals: data.referrals || 0,
@@ -663,7 +684,7 @@
           enchants: data.enchants || { luck: 0, blast: 0, magnet: 0 },
           pearls: data.pearls || 0,
           netherStars: data.netherStars || 0,
-          ownedSkins: data.ownedSkins || [],
+          ownedSkins: normalizeSkins(data.ownedSkins),
           squadId: data.squadId || null,
           quests: data.quests || { day: '', blocks: 0, rainbow: 0, transfers: 0, claimed: {} },
           boosts: data.boosts || { powerUntil: 0, speedUntil: 0, allUntil: 0, rainbowBlocks: 0 },
@@ -745,18 +766,15 @@
     $('balanceTop').textContent = fmt(state.balance);
     $('balanceMain').innerHTML = fmt(state.balance) + ' ' + curItem();
     $('passiveRate').innerHTML = '+' + fmt(passivePerHour()) + ' ' + curItem() + ' / час';
-    $('energySub').textContent = 'Восстановление: +' + regenPerSec() + ' / сек';
     $('btnSound').textContent = soundOn ? '🔊' : '🔇';
     const pt = $('pearlsTop');
     if (pt) pt.innerHTML = pearlIcon(14) + ' <span>' + (state.pearls || 0) + '</span>';
     renderLeague();
   }
 
+  // v34: энергии нет — этот вызов обновляет HP-бару блока через mechanics.refresh()
   function renderEnergy() {
-    const max = maxEnergy();
-    if (state.energy > max) state.energy = max;
-    $('energyText').textContent = fmt(state.energy) + ' / ' + fmt(max);
-    $('energyFill').style.width = Math.max(0, Math.min(100, (state.energy / max) * 100)) + '%';
+    if (window.MineTapMechanics && window.MineTapMechanics.refresh) window.MineTapMechanics.refresh();
   }
 
   // ---------- Добыча: клик по руде ----------
@@ -774,16 +792,8 @@
       return;
     }
 
-    if (state.energy < 1) {
-      oreBlock.style.animation = 'none';
-      oreBlock.offsetHeight;
-      oreBlock.style.animation = '';
-      return;
-    }
-
     const power = tapPower();
     state.balance += power;
-    state.energy = Math.max(0, state.energy - 1);
     state.totalTaps++;
 
     // Наклон блока к точке касания + сжатие
@@ -842,11 +852,11 @@
     if (def.kind === 'sharp') return 'Урон кирки: +20% за уровень (сейчас x' + (1 + 0.2 * lvl).toFixed(1) + ')';
     if (def.kind === 'rate') {
       let d = '+' + def.rate + ' руды/сек';
-      if (def.manual) d += ' и +20% ручной добычи';
+      if (def.manual) d += ' и +15% ручной добычи';
       return d + ' (ур. ' + lvl + ')';
     }
-    if (def.kind === 'energy') return 'Макс. прочность: +' + def.per + ' за уровень';
-    if (def.kind === 'regen') return 'Регенерация: +' + def.per + ' / сек за уровень';
+    if (def.kind === 'energy') return '';
+    if (def.kind === 'regen') return '';
     return '';
   }
 
@@ -865,7 +875,6 @@
     }
     state.upgrades[def.id] = lvl + 1;
     logLocalTx('upgrade', 'Улучшение: ' + def.title + ' → ур. ' + (lvl + 1), -c);
-    if (state.energy > maxEnergy()) state.energy = maxEnergy();
     if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
     save();
     dbUpsert(); // сразу пишем уровни в БД — чтобы F5 не откатывал покупку
@@ -959,10 +968,8 @@
     for (const def of UPGRADES) {
       const lvl = upgradeLevel(def.id);
       const cost = upgradeCost(def);
-      // Регенерация: жёсткий кап 5/сек — дальше кнопка блокируется
-      const regenMaxed = def.id === 'regen' && regenPerSec() >= MAX_ENERGY_REGEN;
-      const maxed = lvl >= def.max || regenMaxed;
-      const maxLabel = regenMaxed ? 'МАКС. (5/сек)' : 'MAX';
+      const maxed = lvl >= def.max;
+      const maxLabel = 'MAX';
       const canBuy = !maxed && state.balance >= cost;
 
       const card = document.createElement('div');
@@ -1444,7 +1451,8 @@
     offlineGain = 0;
     if (elapsed < 60 || rate <= 0) { state.lastSeen = Date.now(); return; }
 
-    const gain = Math.floor(rate * elapsed);
+    // Офлайн-доход: max 2 часа, коэффициент 50% от пассивного дохода
+    const gain = Math.floor(rate * elapsed * 0.5);
     if (gain < 1) { state.lastSeen = Date.now(); return; }
 
     offlineGain = gain;
@@ -1515,14 +1523,7 @@
     const rate = passivePerSec();
     if (rate > 0) state.balance += rate * dt;
 
-    const regen = regenPerSec();
-    const max = maxEnergy();
-    const boosts = getBoosts();
-    const regenMul = boosts.speed ? 2 : 1;
-    if (state.energy < max) state.energy = Math.min(max, state.energy + regen * regenMul * dt);
-
     renderHeader();
-    renderEnergy();
 
     if (window.MineTapMechanics) MineTapMechanics.tick(dt, now);
 
@@ -1533,10 +1534,10 @@
     requestAnimationFrame(gameLoop);
   }
 
-  window.addEventListener('beforeunload', () => { save(); dbUpsert(); });
-  window.addEventListener('pagehide', () => { save(); dbUpsert(); });
+  window.addEventListener('beforeunload', dbUpsertKeepalive);
+  window.addEventListener('pagehide', dbUpsertKeepalive);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { save(); dbUpsert(); }
+    if (document.hidden) dbUpsertKeepalive();
     else state.lastSeen = Date.now();
   });
 
@@ -1580,12 +1581,13 @@
     state, $, fmt, LEAGUES, UPGRADES, PICKAXE_COSTS, PICKAXE_DMG, PICKAXE_NAMES,
     leagueIndex, leagueFromBalance, curLeague, curItem,
     league: curLeague, // алиас для mechanics.js
-    getBoosts, applyBoost, earnOre, spendEnergy, spendBalance, adoptServerBalance,
+    getBoosts, applyBoost, earnOre, spendBalance, adoptServerBalance,
     showToast, save, dbUpsert, renderAll, renderHeader, renderEnergy, renderLeague,
     renderUpgrades, renderTasks, renderFriends,
     logLocalTx, escapeHtml, todayKey, dailyInfo,
-    upgradeLevel, upgradeCost, maxEnergy, regenPerSec, passivePerSec, passivePerHour, manualReward, starMult, squadMult,
-    tapPower, MAX_ENERGY_REGEN,
+    upgradeLevel, upgradeCost, passivePerSec, passivePerHour, manualReward, starMult, squadMult,
+    normalizeSkins,
+    tapPower,
     onBlockBroken, ensureQuestsDay, refreshReferrals,
     sb, get tgId() { return tgId; }, playerName,
     SUPABASE_URL, SUPABASE_ANON_KEY, BOT_USERNAME,

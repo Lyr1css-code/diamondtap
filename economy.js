@@ -36,7 +36,7 @@ window.MineTapEconomy = (function () {
 
   const ROULETTE_PRIZES = [
     { id: 'power',   label: '⚡ x2 Мощность кирки (10 мин)' },
-    { id: 'speed',   label: '🚀 x2 Скорость шахт и энергии (15 мин)' },
+    { id: 'speed',   label: '🚀 x2 Пассивная добыча авто-шахт (15 мин)' },
     { id: 'rainbow', label: '🌈 Мгновенная Радужная руда (3 блока)' },
     { id: 'chest',   label: '💰 Сундук шахтёра' },
     { id: 'mega',    label: '💎 Мега-буст x3 на всё (5 мин)' },
@@ -370,6 +370,7 @@ window.MineTapEconomy = (function () {
       const serial = (data && (data.serial || data.instance)) || '?';
       ctx.state.ownedSkins = ctx.state.ownedSkins || [];
       ctx.state.ownedSkins.push({ slug: item.slug, serial: serial, name: item.name });
+      if (ctx.normalizeSkins) ctx.state.ownedSkins = ctx.normalizeSkins(ctx.state.ownedSkins); // единый формат {slug, serial}
       ctx.logLocalTx('check_claim', 'Лимитированный предмет: ' + item.name + ' #' + serial, -(item.price || 0));
       haptic('success');
       ctx.save();
