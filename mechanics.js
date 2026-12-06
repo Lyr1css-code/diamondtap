@@ -333,7 +333,7 @@ window.MineTapMechanics = (function () {
       setTimeout(() => {
         els.oreBlock.classList.remove('block-break');
         newBlock();
-      }, 260);
+      }, 160); // был 260мс — сокращаем мёртвое окно, чтобы блок быстрее возрождался
     } else {
       newBlock();
     }

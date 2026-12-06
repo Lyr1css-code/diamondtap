@@ -853,7 +853,7 @@ body::before {
   opacity: 0.95;
 }
 
-.ore-block.block-break { animation: blockBreak 0.26s ease-in forwards; }
+.ore-block.block-break { animation: blockBreak 0.15s ease-in forwards; }
 @keyframes blockBreak {
   0%   { transform: scale(1) rotate(0); opacity: 1; filter: brightness(1); }
   40%  { transform: scale(1.12) rotate(-4deg); opacity: 0.9; filter: brightness(2.2); }
