@@ -26,7 +26,7 @@
   const SUPABASE_URL = 'https://tsmxqszekjcdfqmvhnhn.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_V4V6EEd5WSR6NA8XIJ4gjA_BPRp-ZnL';
   const BOT_USERNAME = 'MineTapApp_bot';
-  const REQUIRED_CHANNEL = { enabled: true, username: '@MineTapChannel', url: 'https://t.me/MineTapChannel' };
+  const REQUIRED_CHANNEL = { enabled: false, username: '@MineTapChannel', url: 'https://t.me/MineTapChannel' };
   const GUEST_ID_KEY = 'dt_guest_id';
 
   let sb = null;
