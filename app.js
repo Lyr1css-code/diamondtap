@@ -117,9 +117,9 @@
 
   const TASKS = [
     {
-      id: 'channel', icon: '📜', title: 'Вступи в гильдию',
-      desc: 'Подпишись на канал ⛏ MineTap',
-      reward: 200, link: 'https://t.me/MineTapApp_bot', type: 'link'
+      id: 'channel', icon: '📜', title: 'Вступи в сквад',
+      desc: 'Создай сквад или вступи в существующий — бонус +5%/ур. к добыче',
+      reward: 200, link: 'https://t.me/MineTapApp_bot', type: 'link', screen: 'friends'
     },
     {
       id: 'daily', icon: '🎁', title: 'Ежедневная награда',
@@ -1053,7 +1053,10 @@
       return;
     }
 
-    if (tg && tg.openTelegramLink) tg.openTelegramLink(task.link);
+    if (task.screen) {
+      const nb = document.querySelector('.nav-btn[data-screen="' + task.screen + '"]');
+      if (nb) nb.click();
+    } else if (tg && tg.openTelegramLink) tg.openTelegramLink(task.link);
     else window.open(task.link, '_blank');
 
     setTimeout(() => {

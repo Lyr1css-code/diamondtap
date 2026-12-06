@@ -187,7 +187,7 @@ window.MineTapSocial = (function () {
       '<div class="card-icon" style="font-size:22px">🛡️</div>' +
       '<div class="card-info">' +
         '<div class="card-title">Создать сквад</div>' +
-        '<div class="card-desc">' + ctx.curItem() + ' ' + ctx.fmt(SQUAD_CREATE_COST) + ' — гильдия шахтёров с общим бонусом +5%/ур. к добыче</div>' +
+        '<div class="card-desc">' + ctx.curItem() + ' ' + ctx.fmt(SQUAD_CREATE_COST) + ' — сквад шахтёров с общим бонусом +5%/ур. к добыче</div>' +
       '</div>';
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;width:100%';
