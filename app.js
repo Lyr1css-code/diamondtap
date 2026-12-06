@@ -135,10 +135,10 @@
   ];
 
   const INVITE_TIERS = [
-    { count: 1, reward: 250 },
-    { count: 5, reward: 1000 },
-    { count: 10, reward: 2500 },
-    { count: 25, reward: 8000 },
+    { count: 1, reward: 250, pearls: 1 },
+    { count: 5, reward: 1000, pearls: 2 },
+    { count: 10, reward: 2500, pearls: 3 },
+    { count: 25, reward: 8000, pearls: 5 },
   ];
 
   const OFFLINE_CAP_SEC = 4 * 3600; // до 4 часов
@@ -1159,7 +1159,7 @@
         '<div class="card-info">' +
           '<div class="card-title">' + tier.count + ' ДРУЗЕЙ</div>' +
           '<div class="card-desc">Награда за ' + tier.count + ' приглашённых шахтёров</div>' +
-          '<span class="card-level">+' + curItem() + ' ' + fmt(tier.reward) + '</span>' +
+          '<span class="card-level">' + pearlIcon(12) + ' ' + tier.pearls + ' + ' + curItem() + ' ' + fmt(tier.reward) + '</span>' +
         '</div>' +
         (claimed
           ? '<span class="task-done">✓</span>'
@@ -1169,10 +1169,12 @@
       if (btn && reached && !claimed) {
         btn.addEventListener('click', () => {
           state.balance += tier.reward;
+          state.pearls = (state.pearls || 0) + (tier.pearls || 0);
           state.tasksDone['invite_' + tier.count] = true;
           logLocalTx('referral', 'Награда за ' + tier.count + ' друзей', tier.reward);
           if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
           save();
+          dbUpsert(); // баланс + пёрлы сразу в Supabase
           renderAll();
         });
       }
@@ -1569,22 +1571,8 @@
   // Пиксельная SVG-иконка Эндер-пёрла (замена эмодзи 🟣)
   function pearlIcon(size) {
     const s = size || 14;
-    return '<svg class="pearl-icon" width="' + s + '" height="' + s + '" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
-      '<rect x="4" y="2" width="8" height="2" fill="#0f3d2e"/>' +
-      '<rect x="3" y="3" width="2" height="2" fill="#0f3d2e"/>' +
-      '<rect x="11" y="3" width="2" height="2" fill="#0f3d2e"/>' +
-      '<rect x="2" y="4" width="2" height="8" fill="#12503a"/>' +
-      '<rect x="12" y="4" width="2" height="8" fill="#12503a"/>' +
-      '<rect x="4" y="4" width="2" height="8" fill="#187a54"/>' +
-      '<rect x="10" y="4" width="2" height="8" fill="#187a54"/>' +
-      '<rect x="6" y="4" width="4" height="8" fill="#2fae78"/>' +
-      '<rect x="7" y="5" width="2" height="2" fill="#9ff5d2"/>' +
-      '<rect x="8" y="6" width="1" height="1" fill="#c8ffe9"/>' +
-      '<rect x="3" y="12" width="2" height="2" fill="#0f3d2e"/>' +
-      '<rect x="11" y="12" width="2" height="2" fill="#0f3d2e"/>' +
-      '<rect x="4" y="13" width="8" height="1" fill="#0f3d2e"/>' +
-      '<rect x="7" y="8" width="2" height="2" fill="#1d8f63"/>' +
-      '</svg>';
+    // Настоящая текстура предмета Ender Pearl из Minecraft 1.20.4
+    return '<img class="pearl-icon" src="assets/items/ender_pearl.png" width="' + s + '" height="' + s + '" alt="" draggable="false">';
   }
 
   // ---------- Общий контекст для модулей (mechanics/economy/social) ----------
