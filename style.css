@@ -830,9 +830,41 @@ body::before {
   background: linear-gradient(180deg, #7dff8a, #2ecc71);
   transition: width 0.12s ease-out;
 }
-.block-hp-fill.hp-high { background: linear-gradient(180deg, #7dff8a, #2ecc71); }
-.block-hp-fill.hp-mid  { background: linear-gradient(180deg, #ffd166, #ff8c00); }
-.block-hp-fill.hp-low  { background: linear-gradient(180deg, #ff6b6b, #e03131); }
+.block-hp-fill.hp-high { background: #22c55e; }
+.block-hp-fill.hp-mid  { background: #f59e0b; }
+.block-hp-fill.hp-low  { background: #ef4444; }
+
+/* v37: широкая пиксельная шкала HP блока (на месте бывшей шкалы энергии) */
+.block-hp-bar {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  height: 22px;
+  margin: 10px auto 0;
+  background: #11161d;
+  border: 2px solid #2b3544;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.block-hp-bar #blockHpFill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 100%;
+  transition: width 0.12s ease-out;
+}
+.block-hp-bar #blockHpText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 800;
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
 .block-hp-text {
   position: absolute;
   inset: 0;
@@ -992,3 +1024,79 @@ body::before {
 /* ===== v18: квесты — гарантия кликабельности кнопки ===== */
 .quest-card .buy-btn { pointer-events: auto; position: relative; z-index: 2; }
 .quest-card { position: relative; }
+
+/* ===== v37 Boss tab ===== */
+.boss-reward-card {
+  background: linear-gradient(180deg, #1a1025, #120b1c);
+  border: 2px solid #382066;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+.boss-reward-title { font-weight: 800; color: #c084fc; margin-bottom: 6px; font-size: 13px; }
+.boss-reward-row { display: flex; justify-content: space-between; color: #c9b8e8; padding: 2px 0; }
+.boss-reward-row b { color: #e879f9; }
+.boss-reward-pearls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; color: #d8c8f0; }
+.boss-reward-pearls b { color: #c084fc; }
+.boss-wrap { margin-top: 4px; }
+.boss-block {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  margin: 0 auto;
+  border: 3px solid #2b3544;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0b0714;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 0 24px rgba(147, 51, 234, .35), inset 0 0 30px rgba(0,0,0,.6);
+}
+.boss-block canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+.boss-crack {
+  position: absolute;
+  inset: 0;
+  background-size: 210px 210px;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity .15s;
+  pointer-events: none;
+}
+.boss-pick {
+  position: absolute;
+  right: -18px;
+  bottom: -14px;
+  width: 100px;
+  height: 100px;
+  z-index: 12;
+  pointer-events: none;
+  transform-origin: 70% 80%;
+}
+.boss-pick img { width: 100%; height: 100%; image-rendering: pixelated; }
+.boss-hp-bar { margin-top: 12px; }
+.boss-stats-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #c9b8e8;
+}
+.boss-top { margin-top: 12px; }
+.boss-top-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #171021;
+  border: 1px solid #382066;
+  border-radius: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.boss-top-row b { color: #e879f9; }

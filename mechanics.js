@@ -454,13 +454,19 @@ window.MineTapMechanics = (function () {
     els.oreImg = oreImg;
     els.pearlsTop = $('pearlsTop');
 
-    // HP-бар под блоком
-    const hp = document.createElement('div');
-    hp.className = 'block-hp';
-    hp.innerHTML = '<div class="block-hp-fill" id="blockHpFill"></div><span class="block-hp-text" id="blockHpText"></span>';
-    wrap.insertBefore(hp, wrap.querySelector('.tap-hint'));
-    els.hpFill = $('blockHpFill');
-    els.hpText = $('blockHpText');
+    // HP-бар под блоком: используем статичную разметку #blockHpBar из index.html,
+    // фолбэк — создаём старую .block-hp структуру внутри ore-wrap
+    if ($('blockHpBar')) {
+      els.hpFill = $('blockHpFill');
+      els.hpText = $('blockHpText');
+    } else {
+      const hp = document.createElement('div');
+      hp.className = 'block-hp';
+      hp.innerHTML = '<div class="block-hp-fill" id="blockHpFill"></div><span class="block-hp-text" id="blockHpText"></span>';
+      wrap.insertBefore(hp, wrap.querySelector('.tap-hint'));
+      els.hpFill = $('blockHpFill');
+      els.hpText = $('blockHpText');
+    }
 
     // Трещины поверх блока
     const cracks = document.createElement('div');

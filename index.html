@@ -12,7 +12,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
 
@@ -71,7 +71,11 @@
       <div class="tap-hint">▸ ДОБЫВАЙ РЕСУРСЫ ◂</div>
     </div>
 
-    <button class="btn btn-neon btn-block boss-open-btn" id="btnBossOpen">⚔️ ОБСИДИАНОВЫЙ МОНОЛИТ — БОСС-РЕЙД</button>
+    <div class="block-hp-bar" id="blockHpBar">
+      <div class="block-hp-fill hp-high" id="blockHpFill"></div>
+      <span class="block-hp-text" id="blockHpText">❤️ 15 / 15 HP</span>
+    </div>
+
   </section>
 
   <!-- ЭКРАН: ВЕРСТАК -->
@@ -115,6 +119,13 @@
       <button class="btn btn-neon btn-block" id="btnTransfer" style="margin-top:10px">📤 ОТПРАВИТЬ</button>
     </div>
 
+    <div class="ref-card">
+      <p class="ref-desc">🎁 <b>Чеки</b> — заморозь руду и отправь другу ссылкой. Каждый чек можно активировать <b>1 раз</b>.</p>
+      <input class="tx-input" id="checkAmount" type="number" placeholder="Сумма чека" inputmode="numeric" min="1">
+      <button class="btn btn-neon btn-block" id="btnCreateCheck" style="margin-top:10px">🎟️ СОЗДАТЬ ЧЕК</button>
+      <div id="checksList" style="margin-top:10px"></div>
+    </div>
+
     <div id="squadBox"></div>
 
     <h3 class="sub-title">Твои приглашённые</h3>
@@ -130,6 +141,44 @@
     <div class="cards" id="leaderboardList"></div>
   </section>
 
+  <!-- ЭКРАН: БОСС -->
+  <section class="screen" id="screen-boss">
+    <h2 class="screen-title">⚔️ БОСС-РЕЙД</h2>
+
+    <div class="boss-reward-card">
+      <div class="boss-reward-title">🏆 ПРИЗОВОЙ ФОНД РЕЙДА</div>
+      <div class="boss-reward-row"><span>⛏️ Общий пул руды</span><b>2 500 000</b></div>
+      <div class="boss-reward-row"><span>Делится по доле урона • мин. <b>25 000</b> при ≥1%</span></div>
+      <div class="boss-reward-pearls">
+        <span>🥇 Топ-1: <b>+5</b></span>
+        <span>🥈 Топ-2: <b>+3</b></span>
+        <span>🥉 Топ-3: <b>+2</b></span>
+        <span>Остальные (≥1%): <b>+1</b></span>
+      </div>
+    </div>
+
+    <div class="ore-wrap boss-wrap">
+      <div class="boss-block" id="bossBlock" role="button" aria-label="Бить босса">
+        <canvas id="bossCanvas" width="16" height="16"></canvas>
+        <div class="boss-crack" id="bossCrack"></div>
+        <div class="pickaxe boss-pick" id="bossPick"></div>
+      </div>
+      <div class="tap-hint">▸ УНИЧТОЖЬ МОНОЛИТ ◂</div>
+    </div>
+
+    <div class="block-hp-bar boss-hp-bar">
+      <div class="block-hp-fill hp-high" id="bossHpFill"></div>
+      <span class="block-hp-text" id="bossHpText">❤️ 10M / 10M HP</span>
+    </div>
+
+    <div class="boss-stats-row">
+      <span id="bossMyDmg">Твой урон: 0</span>
+      <span id="bossMyPct">0% от HP босса</span>
+    </div>
+
+    <div class="boss-top" id="bossTop3"></div>
+  </section>
+
   <!-- Нижняя навигация -->
   <nav class="bottom-nav">
     <button class="nav-btn active" data-screen="mining">
@@ -140,6 +189,9 @@
     </button>
     <button class="nav-btn" data-screen="market">
       <span class="nav-icon">📦</span><span>РЫНОК</span>
+    </button>
+    <button class="nav-btn" data-screen="boss">
+      <span class="nav-icon">💀</span><span>БОСС</span>
     </button>
     <button class="nav-btn" id="navHistory">
       <span class="nav-icon">📒</span><span>ИСТОРИЯ</span>
@@ -212,9 +264,9 @@
   </div>
 </div>
 
-<script src="mechanics.js?v=34"></script>
-<script src="economy.js?v=34"></script>
-<script src="social.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="mechanics.js?v=37"></script>
+<script src="economy.js?v=37"></script>
+<script src="social.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

@@ -1332,8 +1332,8 @@
     btn.disabled = true;
     try {
       const { data, error } = await sb.rpc('transfer_by_username', {
-        p_from_id: tgId,
-        p_to_username: username,
+        p_from_id: Number(tgId),
+        p_to_username: username.replace(/^@+/, '').trim(),
         p_amount: amount,
       });
       if (error) throw error;
@@ -1374,6 +1374,145 @@
       transferBusy = false;
       btn.disabled = false;
     }
+  }
+
+  // ---------- Чеки (заморозка руды по ссылке) ----------
+  function checkShareUrl(code, amount) {
+    const link = 'https://t.me/' + BOT_USERNAME + '?start=' + code;
+    return 'https://t.me/share/url?url=' + encodeURIComponent(link) +
+      '&text=' + encodeURIComponent('🎁 Лови чек на ' + fmt(amount) + ' руды в MineTap!');
+  }
+  async function loadChecks() {
+    const box = $('checksList');
+    if (!box) return;
+    if (!sb || tgId == null) { box.innerHTML = ''; return; }
+    try {
+      const { data, error } = await sb.from('checks')
+        .select('code,status,creator_id,amount_per_use,max_uses,used_count,created_at')
+        .eq('creator_id', tgId).eq('status', 'active')
+        .order('created_at', { ascending: false }).limit(10);
+      if (error) throw error;
+      const rows = data || [];
+      if (!rows.length) { box.innerHTML = '<p class="ref-desc" style="margin-top:6px">Активных чеков нет</p>'; return; }
+      box.innerHTML = rows.map((c) => {
+        const per = c.amount_per_use || 0;
+        const left = Math.max(0, (c.max_uses || 1) - (c.used_count || 0));
+        const total = per * Math.max(1, left);
+        return '<div class="check-row">' +
+          '<div class="check-info"><b>🎟️ ' + fmt(total) + '</b>' +
+          ' <span class="check-sub">' + left + ' исп. · код ' + escapeHtml(String(c.code).slice(-6)) + '</span></div>' +
+          '<div class="check-actions">' +
+          '<button class="btn btn-mini" data-check-share="' + escapeHtml(c.code) + '" data-amount="' + total + '">📤 Отправить</button>' +
+          '<button class="btn btn-mini btn-danger" data-check-cancel="' + escapeHtml(c.code) + '">✖ Отменить</button>' +
+          '</div></div>';
+      }).join('');
+      box.querySelectorAll('[data-check-share]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const url = checkShareUrl(b.dataset.checkShare, Number(b.dataset.amount) || 0);
+          if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+        });
+      });
+      box.querySelectorAll('[data-check-cancel]').forEach((b) => {
+        b.addEventListener('click', () => cancelCheck(b.dataset.checkCancel, b));
+      });
+    } catch (e) {
+      console.warn('[checks] load failed', e);
+      box.innerHTML = '';
+    }
+  }
+  let checkBusy = false;
+  async function createCheck() {
+    if (checkBusy || !sb || tgId == null) return;
+    const amount = Math.floor(Number($('checkAmount').value) || 0);
+    if (amount <= 0) { showToast('Введи сумму чека'); return; }
+    if (amount > state.balance) { showToast('Недостаточно руды'); return; }
+    checkBusy = true;
+    const btn = $('btnCreateCheck');
+    btn.disabled = true;
+    try {
+      const { data, error } = await sb.rpc('create_check', {
+        p_amount: amount,
+        p_creator_id: Number(tgId),
+        p_uses: 1,
+      });
+      if (error) throw error;
+      if (data && data.ok) {
+        if (typeof data.new_balance === 'number') adoptServerBalance(data.new_balance);
+        else state.balance -= amount;
+        logLocalTx('check_create', 'Создан чек на ' + fmt(amount), -amount);
+        save();
+        $('checkAmount').value = '';
+        renderHeader();
+        showToast('🎟️ Чек создан! Отправь его другу');
+        loadChecks();
+      } else {
+        showToast((data && data.error) || 'Не удалось создать чек');
+      }
+    } catch (e) {
+      console.error('[check] create failed', e);
+      showToast('Ошибка создания чека');
+    } finally {
+      checkBusy = false;
+      btn.disabled = false;
+    }
+  }
+  async function cancelCheck(code, btn) {
+    if (!sb || tgId == null || !code) return;
+    if (btn) btn.disabled = true;
+    try {
+      const { data, error } = await sb.rpc('cancel_check', {
+        p_code: code,
+        p_user_id: Number(tgId),
+      });
+      if (error) throw error;
+      if (data && data.ok !== false) {
+        if (data && typeof data.new_balance === 'number') adoptServerBalance(data.new_balance);
+        logLocalTx('check_cancel', 'Чек отменён, руда возвращена', (data && data.amount) || 0);
+        save();
+        renderHeader();
+        showToast('🎟️ Чек отменён — руда возвращена');
+        loadChecks();
+      } else {
+        showToast((data && data.error) || 'Не удалось отменить чек');
+      }
+    } catch (e) {
+      console.error('[check] cancel failed', e);
+      showToast('Ошибка отмены чека');
+      if (btn) btn.disabled = false;
+    }
+  }
+  // Активация чека по deep-link: start_param вида chk_xxxx
+  async function claimCheckFromStart() {
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    if (!sp || sp.indexOf('chk_') !== 0 || !sb || tgId == null) return;
+    const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
+    try {
+      const { data, error } = await sb.rpc('claim_check', {
+        p_code: sp,
+        p_user_id: Number(tgId),
+        p_first_name: u.first_name || 'Шахтёр',
+        p_username: u.username || '',
+      });
+      if (error) throw error;
+      if (data && data.ok) {
+        if (typeof data.new_balance === 'number') adoptServerBalance(data.new_balance);
+        logLocalTx('check_claim', 'Активирован чек на ' + fmt(data.amount || 0), data.amount || 0);
+        save();
+        renderAll();
+        showToast('🎁 Чек активирован: +' + fmt(data.amount || 0) + ' руды!');
+      } else {
+        showToast((data && data.error) || 'Чек недействителен');
+      }
+    } catch (e) {
+      console.warn('[check] claim failed', e);
+    }
+  }
+  function setupChecks() {
+    const btn = $('btnCreateCheck');
+    if (btn) btn.addEventListener('click', createCheck);
+    const inp = $('checkAmount');
+    if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') createCheck(); });
+    loadChecks();
   }
 
   function setupHistory() {
@@ -1496,6 +1635,7 @@
         if (btn.dataset.screen === 'tasks') renderTasks();
         if (btn.dataset.screen === 'friends') renderFriends();
         if (btn.dataset.screen === 'market' && window.MineTapEconomy) MineTapEconomy.renderMarket();
+        if (btn.dataset.screen === 'boss' && window.MineTapSocial && MineTapSocial.renderBossTab) MineTapSocial.renderBossTab();
         if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
       });
     });
@@ -1602,6 +1742,7 @@
   setupSound();
   setupGate();
   setupHistory();
+  setupChecks();
 
   // Инициализация модулей v16 (подключены в index.html перед app.js)
   try {
@@ -1613,6 +1754,7 @@
   // Ждём профиль из облака (макс. 8 сек), затем офлайн-доход и старт
   Promise.race([initCloud(), new Promise((r) => setTimeout(r, 8000))]).then(() => {
     checkSubscription(); // гейт: подписка на канал
+    claimCheckFromStart(); // deep-link: chk_xxxx
     applyOfflineEarnings();
     renderAll();
     requestAnimationFrame(gameLoop);

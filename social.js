@@ -292,6 +292,204 @@ window.MineTapSocial = (function () {
 
   function closeBoss() { const m = $('bossModal'); if (m) m.classList.add('hidden'); }
 
+  // ---------- Вкладка «Босс» (v37) ----------
+  const BOSS_TAB_HP_FALLBACK = 10000000;
+  let bossDamageBuffer = 0;
+  let bossFlushTimer = null;
+  let bossBound = false;
+
+  // 16×16 пиксельная текстура Плачущего обсидиана в стиле Minecraft
+  function drawBossTexture() {
+    const cv = $('bossCanvas');
+    if (!cv || !cv.getContext) return;
+    const g = cv.getContext('2d');
+    const px = [
+      '#0b0714', '#160e29', '#241642', '#382066',
+      '#9333ea', '#c084fc', '#e879f9', '#1c1030',
+    ];
+    // детерминированный «шум» — стабильная текстура
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const border = x === 0 || y === 0 || x === 15 || y === 15;
+        const r = rnd();
+        let c;
+        if (border) c = '#0b0714';
+        else if (r < 0.10) c = px[4 + Math.floor(rnd() * 3)];        // аметистовые вкрапления
+        else if (r < 0.16) c = px[3];                               // светлые грани
+        else if (r < 0.55) c = px[1 + Math.floor(rnd() * 2)];       // основной камень
+        else c = px[0 + Math.floor(rnd() * 2)];                     // тёмные пустоты
+        g.fillStyle = c;
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    // «слёзы» плачущего обсидиана — вертикальные пурпурные потёки
+    const tears = [[3, 2], [7, 1], [11, 4], [13, 8], [5, 9], [9, 12], [2, 12], [14, 13]];
+    tears.forEach((t, i) => {
+      const len = 2 + (i % 3);
+      for (let k = 0; k < len; k++) {
+        g.fillStyle = k === 0 ? '#e879f9' : (k === 1 ? '#c084fc' : '#9333ea');
+        g.fillRect(t[0], t[1] + k, 1, 1);
+      }
+    });
+  }
+
+  function bossPickaxeDmg() {
+    const pickTier = ctx.state.pickaxeTier || 1;
+    const baseDmg = (ctx.PICKAXE_DMG && ctx.PICKAXE_DMG[pickTier]) || (ctx.curLeague && ctx.curLeague().pickDmg) || 1;
+    return Math.max(1, Math.round(baseDmg * (1 + 0.2 * ctx.upgradeLevel('sharpness'))));
+  }
+
+  function bossHpInfo() {
+    const info = bossInfo;
+    const hp = info ? (info.hp_left !== undefined ? info.hp_left : info.hp) : (ctx.state.boss && ctx.state.boss.hp) || BOSS_TAB_HP_FALLBACK;
+    const max = info ? (info.max_hp || BOSS_TAB_HP_FALLBACK) : BOSS_TAB_HP_FALLBACK;
+    return { hp: Math.max(0, hp), max: max || BOSS_TAB_HP_FALLBACK };
+  }
+
+  function renderBossTab() {
+    const block = $('bossBlock');
+    if (!block) return;
+    drawBossTexture();
+    const pick = $('bossPick');
+    if (pick) {
+      // Кирка игрока в руке
+      const tier = ctx.state.pickaxeTier || 1;
+      const skin = (ctx.state.ownedSkins && ctx.state.ownedSkins.equippedPick) || null;
+      pick.innerHTML = pickaxeImgFor(tier, skin);
+    }
+    updateBossHud();
+    if (!bossBound) {
+      bossBound = true;
+      block.addEventListener('pointerdown', onBossTap);
+      if (!bossFlushTimer) bossFlushTimer = setInterval(flushBossDamage, 1500);
+    }
+    loadBoss().then(() => updateBossHud());
+  }
+
+  function pickaxeImgFor(tier, skin) {
+    // используем тот же выбор текстуры, что и mechanics.js
+    const tex = (skin && skin.slug) ? skin.slug : ['wooden', 'stone', 'iron', 'golden', 'diamond', 'netherite'][Math.min(5, (tier || 1) - 1)];
+    return '<img src="assets/pickaxes/' + tex + '.png" alt="" draggable="false">';
+  }
+
+  function updateBossHud() {
+    const { hp, max } = bossHpInfo();
+    const pct = Math.max(0, Math.min(100, (hp / max) * 100));
+    const fill = $('bossHpFill');
+    const txt = $('bossHpText');
+    if (fill) {
+      fill.style.width = pct.toFixed(1) + '%';
+      fill.className = 'block-hp-fill ' + (pct > 50 ? 'hp-high' : pct >= 20 ? 'hp-mid' : 'hp-low');
+    }
+    if (txt) txt.textContent = '❤️ ' + ctx.fmt(hp) + ' / ' + ctx.fmt(max) + ' HP';
+    const myDmg = (bossInfo && bossInfo.my_damage) || (ctx.state.boss && ctx.state.boss.myDamage) || 0;
+    const dmgEl = $('bossMyDmg');
+    if (dmgEl) dmgEl.textContent = 'Твой урон: ' + ctx.fmt(myDmg);
+    const pctEl = $('bossMyPct');
+    if (pctEl) pctEl.textContent = (max ? ((myDmg / max) * 100).toFixed(2) : '0') + '% от HP босса';
+    // трещины по оставшемуся HP
+    const crack = $('bossCrack');
+    if (crack) {
+      const stage = Math.min(9, Math.max(0, Math.floor((1 - pct / 100) * 10)));
+      crack.style.backgroundImage = 'url(assets/cracks/stage_' + stage + '.png)';
+      crack.style.opacity = pct < 100 ? '0.85' : '0';
+    }
+    const topEl = $('bossTop3');
+    if (topEl) {
+      const top = (bossInfo && bossInfo.top3) || [];
+      topEl.innerHTML = top.length
+        ? top.map((t, i) => '<div class="boss-top-row"><span>' + ['🥇', '🥈', '🥉'][i] + ' ' + esc(t.name || 'Шахтёр') + '</span><b>' + ctx.fmt(t.damage) + '</b></div>').join('')
+        : '<div class="card-desc">Топ-3 появится после первых ударов</div>';
+    }
+  }
+
+  const BOSS_PIXELS = ['#9333ea', '#c084fc', '#e879f9', '#7c3aed', '#d8b4fe'];
+  function spawnBossPixels(x, y) {
+    const wrap = document.querySelector('#screen-boss .ore-wrap') || $('bossBlock');
+    if (!wrap) return;
+    for (let i = 0; i < 8; i++) {
+      const p = document.createElement('div');
+      p.className = 'pxp';
+      const s = 4 + Math.floor(Math.random() * 5);
+      p.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + s + 'px;height:' + s + 'px;' +
+        'background:' + BOSS_PIXELS[i % BOSS_PIXELS.length] + ';z-index:30;pointer-events:none;';
+      wrap.appendChild(p);
+      const dx = (Math.random() - 0.5) * 90;
+      const dy = -30 - Math.random() * 60;
+      p.animate([
+        { transform: 'translate(0,0)', opacity: 1 },
+        { transform: 'translate(' + dx + 'px,' + (dy + 60) + 'px)', opacity: 0 },
+      ], { duration: 550 + Math.random() * 250, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  function bossFloatNum(x, y, text) {
+    const wrap = document.querySelector('#screen-boss .ore-wrap') || $('bossBlock');
+    if (!wrap) return;
+    const f = document.createElement('div');
+    f.className = 'float-num';
+    f.textContent = text;
+    f.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;z-index:31;pointer-events:none;color:#e879f9;';
+    wrap.appendChild(f);
+    f.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-46px)', opacity: 0 }],
+      { duration: 800, easing: 'ease-out' }).onfinish = () => f.remove();
+  }
+
+  function swingBossPickaxe() {
+    const pick = $('bossPick');
+    if (!pick) return;
+    pick.animate([
+      { transform: 'rotate(0deg)' },
+      { transform: 'rotate(-38deg)' },
+      { transform: 'rotate(14deg)' },
+      { transform: 'rotate(0deg)' },
+    ], { duration: 220, easing: 'ease-out' });
+  }
+
+  function onBossTap(e) {
+    const block = $('bossBlock');
+    if (!block) return;
+    const r = block.getBoundingClientRect();
+    const x = (e.clientX || r.left + r.width / 2) - r.left;
+    const y = (e.clientY || r.top + r.height / 2) - r.top;
+    const dmg = bossPickaxeDmg();
+    bossDamageBuffer += dmg;
+    swingBossPickaxe();
+    spawnBossPixels(x, y);
+    bossFloatNum(x, y - 8, '-' + ctx.fmt(dmg));
+    // оптимистичное локальное списание HP для мгновенного отклика
+    if (bossInfo && typeof bossInfo.hp_left === 'number') bossInfo.hp_left = Math.max(0, bossInfo.hp_left - dmg);
+    else if (ctx.state.boss) ctx.state.boss.hp = Math.max(0, (ctx.state.boss.hp || BOSS_TAB_HP_FALLBACK) - dmg);
+    if (ctx.state.boss) ctx.state.boss.myDamage = (ctx.state.boss.myDamage || 0) + dmg;
+    updateBossHud();
+    if (ctx.haptic) ctx.haptic('light');
+    e.preventDefault();
+  }
+
+  async function flushBossDamage() {
+    const dmg = bossDamageBuffer;
+    if (dmg <= 0) return;
+    if (!ctx.sb || ctx.tgId == null) { bossDamageBuffer = 0; return; }
+    bossDamageBuffer = 0;
+    try {
+      const { data, error } = await ctx.sb.rpc('deal_boss_damage', {
+        p_user_id: Number(ctx.tgId),
+        p_damage: dmg,
+      });
+      if (!error && data && data.ok) {
+        bossInfo = data;
+        if (ctx.state.boss) ctx.state.boss.myDamage = data.my_damage || ctx.state.boss.myDamage;
+        updateBossHud();
+      } else {
+        bossDamageBuffer += dmg; // вернём в буфер при ошибке
+      }
+    } catch (e) {
+      bossDamageBuffer += dmg;
+    }
+  }
+
   // ---------- Рендер блока «Игроки» ----------
   let lastSocialLoad = 0;
   async function renderFriendsExtra() {
@@ -340,5 +538,6 @@ window.MineTapSocial = (function () {
     init: init,
     renderFriendsExtra: renderFriendsExtra,
     openBoss: openBoss,
+    renderBossTab: renderBossTab,
   };
 })();
