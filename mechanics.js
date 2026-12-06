@@ -327,7 +327,7 @@ window.MineTapMechanics = (function () {
       setTimeout(() => {
         els.oreBlock.classList.remove('block-break');
         newBlock();
-      }, 60); // мёртвое окно минимизировано: новый блок почти мгновенно, пустых тапов нет
+      }, 160); // был 260мс — сокращаем мёртвое окно, чтобы блок быстрее возрождался
     } else {
       newBlock();
     }
