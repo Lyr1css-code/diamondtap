@@ -106,7 +106,10 @@
       state.oreTier = byBalance;
       state.block = null; // новый блок под новую руду
     }
-    return Math.min(5, Math.max(0, (state.oreTier || 1) - 1));
+    // Добывается только руда, доступная текущей кирке — иначе мягкая блокировка:
+    // oreTier открывается по балансу, но кирка тира N бьёт только руду тира <= N.
+    const mineable = Math.min(state.oreTier || 1, state.pickaxeTier || 1);
+    return Math.min(5, Math.max(0, mineable - 1));
   }
   function leagueFromBalance(v, pickTier) { return LEAGUES[leagueIndexAt(v, pickTier)]; }
   function curLeague() { return LEAGUES[leagueIndex()]; }
@@ -917,13 +920,13 @@
     for (let i = 0; i < LEAGUES.length; i++) {
       const L = LEAGUES[i];
       const unlocked = state.balance >= L.min;
-      const isCurrent = (state.oreTier || 1) === i + 1;
+      const isCurrent = Math.min(state.oreTier || 1, state.pickaxeTier || 1) === i + 1;
       html += '<div class="card ore-row' + (isCurrent ? ' current' : '') + '">' +
         '<img class="mc-item" src="' + L.ore + '" alt="">' +
         '<div class="card-info">' +
           '<div class="card-title">' + L.name + '</div>' +
           '<div class="card-desc">' + (unlocked ? 'Открыта' : 'Нужно ' + fmt(L.min) + ' руды') +
-            ' • HP ' + L.blockHp + ' • ~' + fmt(L.blockReward * L.pickMult) + '/слом</div>' +
+            ' • HP ' + L.blockHp + ' • ~' + fmt(L.blockReward * L.pickMult) + '/слом • кирка: ' + L.pickName + '</div>' +
         '</div>' +
         '<span class="card-level">' + (isCurrent ? 'ДОБЫВАЕТСЯ' : unlocked ? '✓' : '🔒') + '</span>' +
       '</div>';
