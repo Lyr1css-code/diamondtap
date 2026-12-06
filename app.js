@@ -761,6 +761,7 @@
   let tiltRAF = null;
 
   oreBlock.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); // блокируем скролл/зум и дабл-срабатывание жестов
     ensureAudio();
     playPick();
 

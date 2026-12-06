@@ -27,21 +27,54 @@ window.MineTapMechanics = (function () {
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  // ---------- Кирка: аутентичные текстуры предметов Minecraft 1.20.4 ----------
-  const PICK_TEX = {
-    1: 'wooden', 2: 'stone', 3: 'iron',
-    4: 'golden', 5: 'diamond', 6: 'netherite',
+  // ---------- Кирка: пиксельная 16×16 SVG (shape-rendering=c crispEdges), тир -> цвет бойка ----------
+  // light = блик по верхнему краю, main = основной, dark = тёмная обводка/низ
+  const PICK_HEAD = {
+    1: { light: '#B28E33', main: '#896727', dark: '#684E1E' }, // Деревянная
+    2: { light: '#B8B8B8', main: '#9A9A9A', dark: '#6E6E6E' }, // Каменная
+    3: { light: '#FFFFFF', main: '#D8D8D8', dark: '#8E8E8E' }, // Железная
+    4: { light: '#FDF55F', main: '#FCEE4B', dark: '#B28E11' }, // Золотая
+    5: { light: '#7CF3E6', main: '#33EBCB', dark: '#1AA394' }, // Алмазная
+    6: { light: '#655A5D', main: '#443A3B', dark: '#272122' }, // Незеритовая
   };
   const PICK_NAMES = { 1: 'Деревянная', 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
+  // Деревянная рукоять — всегда коричневая (как в Minecraft)
+  const HANDLE_DARK = '#493615';
+  const HANDLE_MID  = '#684E1E';
+  const HANDLE_LIGHT= '#896727';
 
   function pickaxeSVG(tier, skin) {
-    const tex = PICK_TEX[tier] || PICK_TEX[1];
-    // Скины-лимитки: цветовой фильтр поверх базовой текстуры тира
-    let filter = '';
-    if (skin === 'obsidian_pick') filter = ' hue-rotate(250deg) saturate(1.6) brightness(0.75)';
-    else if (skin === 'emerald_vein') filter = ' hue-rotate(90deg) saturate(1.8) brightness(1.1)';
-    return '<img class="pick-svg pick-img" src="assets/pickaxes/' + tex + '.png" alt="" ' +
-      'style="image-rendering:pixelated' + (filter ? ';filter:' + filter + '"' : '"') + ' draggable="false">';
+    const c = PICK_HEAD[tier] || PICK_HEAD[1];
+    const light = skin === 'obsidian_pick' ? '#5a3d8f' : skin === 'emerald_vein' ? '#7dff8a' : c.light;
+    const main  = skin === 'obsidian_pick' ? '#3b2a63' : skin === 'emerald_vein' ? '#2ecc71' : c.main;
+    const dark  = skin ? 'rgba(0,0,0,.45)' : c.dark;
+    // Сетка 16×16: изогнутый боёк вверху справа, диагональная рукоять вниз-влево
+    return '<svg viewBox="0 0 16 16" class="pick-svg" shape-rendering="crispEdges" aria-hidden="true">' +
+      // --- БОЁК (светлый верх, основной, тёмные концы/низ) ---
+      '<rect x="4" y="0" width="8" height="1" fill="' + light + '"/>' +
+      '<rect x="3" y="1" width="10" height="2" fill="' + main + '"/>' +
+      '<rect x="3" y="1" width="2" height="1" fill="' + dark + '"/>' +
+      '<rect x="11" y="1" width="2" height="1" fill="' + dark + '"/>' +
+      '<rect x="2" y="3" width="2" height="2" fill="' + dark + '"/>' +
+      '<rect x="4" y="3" width="8" height="1" fill="' + main + '"/>' +
+      '<rect x="12" y="3" width="2" height="2" fill="' + dark + '"/>' +
+      '<rect x="3" y="4" width="1" height="1" fill="' + dark + '"/>' +
+      '<rect x="12" y="4" width="1" height="1" fill="' + dark + '"/>' +
+      // --- РУКОЯТЬ (диагональ, 3 оттенка дерева) ---
+      '<rect x="6" y="4" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
+      '<rect x="7" y="4" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
+      '<rect x="5" y="6" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
+      '<rect x="6" y="6" width="1" height="2" fill="' + HANDLE_MID + '"/>' +
+      '<rect x="4" y="8" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
+      '<rect x="5" y="8" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
+      '<rect x="3" y="10" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
+      '<rect x="4" y="10" width="1" height="2" fill="' + HANDLE_MID + '"/>' +
+      '<rect x="2" y="12" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
+      '<rect x="3" y="12" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
+      '<rect x="1" y="14" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
+      // наконечник рукояти
+      '<rect x="1" y="15" width="1" height="1" fill="' + HANDLE_DARK + '"/>' +
+      '</svg>';
   }
 
   function pickSkin() {
@@ -63,7 +96,10 @@ window.MineTapMechanics = (function () {
   function ensureBlock() {
     const st = ctx.state;
     const L = ctx.league();
-    if (!st.block || st.block.maxHp !== L.blockHp || st.block.leagueIdx !== ctx.leagueIndex()) {
+    const b = st.block;
+    const broken = !b || !isFinite(b.hp) || !isFinite(b.maxHp) || !(b.maxHp > 0) ||
+      b.maxHp !== L.blockHp || b.leagueIdx !== ctx.leagueIndex();
+    if (broken) {
       st.block = { hp: L.blockHp, maxHp: L.blockHp, leagueIdx: ctx.leagueIndex(), dead: false };
       updateCracks(0);
       updateHpBar();
@@ -90,20 +126,11 @@ window.MineTapMechanics = (function () {
     return 1 - Math.max(0, b.hp) / b.maxHp;
   }
 
-  // 10 стадий разрушения: 0 (целый) -> 9 (на грани слома), как destroy_stage в Minecraft
+  // 10 стадий разрушения: stage = min(9, floor(урон% * 10)) — как destroy_stage в Minecraft
   function crackStage() {
     const p = damagePct();
     if (p <= 0) return 0;
-    if (p >= 0.95) return 9;
-    if (p >= 0.85) return 8;
-    if (p >= 0.75) return 7;
-    if (p >= 0.65) return 6;
-    if (p >= 0.55) return 5;
-    if (p >= 0.45) return 4;
-    if (p >= 0.35) return 3;
-    if (p >= 0.25) return 2;
-    if (p >= 0.15) return 1;
-    return 1;
+    return Math.min(9, Math.floor(p * 10));
   }
 
   function updateCracks(forceStage) {
@@ -266,7 +293,7 @@ window.MineTapMechanics = (function () {
     swingPickaxe();
     const cx = e && e.clientX ? e.clientX : window.innerWidth / 2;
     const cy = e && e.clientY ? e.clientY : window.innerHeight / 2;
-    spawnPixels(cx, cy, rainbow.active, 5 + Math.floor(Math.random() * 4)); // 5–8 осколков за удар
+    spawnPixels(cx, cy, rainbow.active, 6); // 6 пиксельных осколков за удар
     spawnFloat(cx, cy, '-' + ctx.fmt(dmg) + (wasCrit ? ' 💥' : ''), wasCrit ? 'crit' : '');
     if (ctx.haptic) ctx.haptic('light');
 
@@ -302,8 +329,8 @@ window.MineTapMechanics = (function () {
     if (ctx.onBlockBroken) ctx.onBlockBroken({ rainbow: rainbow.active });
 
     ctx.earnOre(reward);
-    // Финальный взрыв: 15–20 пиксельных осколков текстуры блока + всплывающая награда
-    spawnPixels(x, y, rainbow.active, 15 + Math.floor(Math.random() * 6), true);
+    // Финальный взрыв: 16 пиксельных осколков текстуры блока + всплывающая награда
+    spawnPixels(x, y, rainbow.active, 16, true);
     if (els.oreBlock) {
       const r = els.oreBlock.getBoundingClientRect();
       spawnPixels(r.left + r.width / 2, r.top + r.height / 2, rainbow.active, 10, true);
