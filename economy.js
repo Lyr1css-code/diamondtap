@@ -19,6 +19,10 @@ window.MineTapEconomy = (function () {
     { id: 'q_blocks',   icon: '⛏️', title: 'Сломать 50 блоков руды', need: 50, stat: 'blocks',  rewardMult: 25, rewardItem: 'ore' },
     { id: 'q_rainbow',  icon: '🌈', title: 'Поймать 2 Радужные руды', need: 2,  stat: 'rainbow', rewardMult: 50, rewardItem: 'ore' },
     { id: 'q_transfer', icon: '💸', title: 'Сделать 1 перевод другу', need: 1,  stat: 'transfers', rewardItem: 'pearl' },
+    // Особые квесты — награда Эндер-пёрлами
+    { id: 'q_blocks_300',  icon: '💚', title: 'ОСОБЫЙ: Сломать 300 блоков руды',   need: 300, stat: 'blocks',    rewardPearls: 2 },
+    { id: 'q_transfers_5', icon: '💚', title: 'ОСОБЫЙ: Сделать 5 переводов друзьям', need: 5,   stat: 'transfers', rewardPearls: 2 },
+    { id: 'q_rainbow_5',   icon: '💚', title: 'ОСОБЫЙ: Поймать 5 Радужных руд',      need: 5,   stat: 'rainbow',   rewardPearls: 3 },
   ];
 
   const CRATES = [
@@ -178,7 +182,10 @@ window.MineTapEconomy = (function () {
   function questDone(q) { return questProgress(q) >= q.need; }
   function questClaimed(q) { return !!(ctx.state.quests && ctx.state.quests.claimed && ctx.state.quests.claimed[q.id]); }
   function questReward(q) {
-    if (q.rewardItem === 'pearl') return (ctx.pearlIcon ? ctx.pearlIcon(12) : '1 🟣') + ' пёрл';
+    if (q.rewardItem === 'pearl' || q.rewardPearls) {
+      const n = q.rewardPearls || 1;
+      return (ctx.pearlIcon ? ctx.pearlIcon(12) : n + ' 🟣') + ' ' + n + ' пёрл' + (n > 1 ? 'а' : '');
+    }
     return ctx.fmt(q.rewardMult * ctx.curLeague().blockReward) + ' ' + ctx.curItem();
   }
 
@@ -188,9 +195,10 @@ window.MineTapEconomy = (function () {
     if (!ctx.state.quests.claimed) ctx.state.quests.claimed = {};
     ctx.state.quests.claimed[q.id] = true; // сразу блокируем повторный клик
     let rewardText;
-    if (q.rewardItem === 'pearl') {
-      ctx.state.pearls = (ctx.state.pearls || 0) + 1;
-      rewardText = (ctx.pearlIcon ? ctx.pearlIcon(12) : '1 🟣') + ' Эндер-пёрл';
+    if (q.rewardItem === 'pearl' || q.rewardPearls) {
+      const n = q.rewardPearls || 1;
+      ctx.state.pearls = (ctx.state.pearls || 0) + n;
+      rewardText = (ctx.pearlIcon ? ctx.pearlIcon(12) : '') + ' ' + n + ' Эндер-пёрл' + (n > 1 ? 'а' : '');
     } else {
       const oreReward = q.rewardMult * ctx.curLeague().blockReward;
       ctx.earnOre(oreReward);
