@@ -787,12 +787,12 @@ body::before {
 /* ===== v16: кирка, блоки, трещины, радужная руда ===== */
 .pickaxe {
   position: absolute;
-  right: -10px;
-  top: -18px;
-  width: 64px;
-  height: 64px;
+  right: 10px;
+  top: 36px;
+  width: 100px;
+  height: 100px;
   pointer-events: none;
-  z-index: 6;
+  z-index: 12;
   transform: rotate(-14deg);
   transform-origin: 60% 80%;
   filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.55));
