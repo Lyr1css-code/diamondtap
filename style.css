@@ -908,8 +908,12 @@ body::before {
 .pearl-pill {
   border-color: #7b5cff !important;
   color: #c9b8ff !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
-.pearl-pill::before { content: '🟣 '; }
+.pearl-icon { vertical-align: -2px; image-rendering: pixelated; flex-shrink: 0; }
+.ore-row.current { border-color: #5ff5ff !important; box-shadow: 0 0 14px rgba(0,255,255,.25); }
 .star-badge { color: #ffd166; font-size: 10px; }
 .pearls-line { color: #b8a6ff !important; font-size: 9px; }
 .fee-note { color: #ff9d6b !important; font-size: 9px !important; }

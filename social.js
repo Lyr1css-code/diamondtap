@@ -44,7 +44,7 @@ window.MineTapSocial = (function () {
     // ✅ если друг активен (есть баланс или заходил недавно), иначе ⏳
     const active = (Number(p.balance) || 0) > 0 ||
       (p.last_seen && Date.now() - new Date(p.last_seen).getTime() < 7 * 86400000);
-    return active ? '✅ +3 🟣' : '⏳ Ожидает подписки на канал';
+    return active ? '✅ +' + (ctx.pearlIcon ? ctx.pearlIcon(12) : '🟣') + ' 3' : '⏳ Ожидает подписки на канал';
   }
 
   function renderInvited(container) {
@@ -94,6 +94,7 @@ window.MineTapSocial = (function () {
       if (error) { toast('Сквад создан, но серверная часть недоступна: ' + error.message); }
       else if (data && data.ok) toast('🛡️ Сквад "' + name + '" создан!');
       ctx.save();
+      if (ctx.dbUpsert) ctx.dbUpsert();
       renderSquadBlock();
     } finally { btn.disabled = false; }
   }
@@ -120,6 +121,7 @@ window.MineTapSocial = (function () {
       if (error) { toast('Пожертвование записано локально, сервер недоступен'); }
       else if (data && data.ok) toast('💰 +' + ctx.fmt(amount) + ' в казну сквада!');
       ctx.save();
+      if (ctx.dbUpsert) ctx.dbUpsert();
       renderSquadBlock();
     } finally { btn.disabled = false; }
   }
@@ -243,7 +245,9 @@ window.MineTapSocial = (function () {
     const pct = Math.max(0, Math.min(100, (hp / max) * 100));
     const myDmg = info ? (info.my_damage || ctx.state.boss.myDamage || 0) : (ctx.state.boss.myDamage || 0);
     const top = info && info.top3 ? info.top3 : [];
-    const dmg = Math.max(1, Math.round(ctx.curLeague().pickDmg * (1 + 0.2 * ctx.upgradeLevel('sharpness'))));
+    const pickTier = ctx.state.pickaxeTier || 1;
+    const baseDmg = (ctx.PICKAXE_DMG && ctx.PICKAXE_DMG[pickTier]) || ctx.curLeague().pickDmg || 1;
+    const dmg = Math.max(1, Math.round(baseDmg * (1 + 0.2 * ctx.upgradeLevel('sharpness'))));
 
     modal.querySelector('#bossHpFill').style.width = pct.toFixed(1) + '%';
     modal.querySelector('#bossHpText').textContent = ctx.fmt(hp) + ' / ' + ctx.fmt(max) + ' HP';

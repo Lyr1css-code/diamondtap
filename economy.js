@@ -73,6 +73,7 @@ window.MineTapEconomy = (function () {
     ctx.logLocalTx('upgrade', 'Зачарование: ' + def.name + ' → ур. ' + (lvl + 1), 0);
     haptic('success');
     ctx.save();
+    if (ctx.dbUpsert) ctx.dbUpsert(); // зачарования сразу в БД
     ctx.renderAll();
     toast('🪄 ' + def.name + ' улучшено до ур. ' + (lvl + 1));
   }
@@ -97,7 +98,7 @@ window.MineTapEconomy = (function () {
           '<span class="enchant-pips">' + pips + '</span>' +
         '</div>' +
         '<button class="btn buy-btn enchant-btn" ' + (maxed ? 'disabled' : '') + '>' +
-          (maxed ? 'MAX' : '🟣 ' + cost) +
+          (maxed ? 'MAX' : (ctx.pearlIcon ? ctx.pearlIcon(12) + ' ' : '🟣 ') + cost) +
         '</button>';
       const btn = card.querySelector('.enchant-btn');
       btn.addEventListener('click', () => buyEnchant(def, btn));
@@ -157,11 +158,13 @@ window.MineTapEconomy = (function () {
       ctx.state.balance = 0;
       ctx.state.upgrades = {};
       ctx.state.pickaxeTier = 1;
+      ctx.state.oreTier = 1;   // руда тоже сбрасывается — откроется заново по балансу
       ctx.state.block = null;
       ctx.state.netherStars = (ctx.state.netherStars || 0) + 1;
       ctx.logLocalTx('prestige', 'Престиж: +' + ctx.state.netherStars + ' ⭐ Звезда Нижнего мира', 0);
       haptic('success');
       ctx.save();
+      if (ctx.dbUpsert) ctx.dbUpsert(); // тиры кирки/руды сразу в БД
       ctx.renderAll();
       toast('⭐ Перерождение! У вас ' + ctx.state.netherStars + ' ⭐ — доход x' + (1 + 0.5 * ctx.state.netherStars).toFixed(1));
     };
@@ -247,6 +250,7 @@ window.MineTapEconomy = (function () {
       ctx.logLocalTx('roulette', 'Рулетка пёрлов: ' + prize, 0);
       haptic('success');
       ctx.save();
+      if (ctx.dbUpsert) ctx.dbUpsert();
       ctx.renderAll();
       toast('🎡 Выпало: ' + rouletteLabel(prize));
     } finally {
@@ -296,6 +300,7 @@ window.MineTapEconomy = (function () {
       ctx.logLocalTx('crate', 'Сундук: ' + crate.name + ' → ' + reward.label, -crate.cost);
       haptic('success');
       ctx.save();
+      if (ctx.dbUpsert) ctx.dbUpsert();
       ctx.renderAll();
       toast('📦 ' + crate.name + ': ' + reward.label);
     } finally {
@@ -354,6 +359,7 @@ window.MineTapEconomy = (function () {
       ctx.logLocalTx('check_claim', 'Лимитированный предмет: ' + item.name + ' #' + serial, -(item.price || 0));
       haptic('success');
       ctx.save();
+      if (ctx.dbUpsert) ctx.dbUpsert();
       ctx.renderAll();
       toast('🎴 ' + item.name + ' #' + serial + ' — твой навсегда!');
     } catch (e) {
@@ -377,9 +383,9 @@ window.MineTapEconomy = (function () {
       '<div class="card-icon" style="font-size:22px">🎡</div>' +
       '<div class="card-info">' +
         '<div class="card-title">Колесо фортуны</div>' +
-        '<div class="card-desc">6 призов: бусты, радужная руда, сундук, пёрлы. Цена: 1 🟣</div>' +
+        '<div class="card-desc">6 призов: бусты, радужная руда, сундук, пёрлы. Цена: 1 ' + (ctx.pearlIcon ? ctx.pearlIcon(12) : '🟣') + '</div>' +
       '</div>' +
-      '<button class="btn buy-btn" id="btnRoulette">🟣 1</button>';
+      '<button class="btn buy-btn" id="btnRoulette">' + (ctx.pearlIcon ? ctx.pearlIcon(12) : '🟣') + ' 1</button>';
     list.appendChild(rouletteCard);
     rouletteCard.querySelector('#btnRoulette').addEventListener('click', (e) => spinRoulette(e.target));
 

@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -26,7 +26,7 @@
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
-      <div class="balance-pill pearl-pill" id="pearlsTop" title="Эндер-пёрлы">🟣 0</div>
+      <div class="balance-pill pearl-pill" id="pearlsTop" title="Эндер-пёрлы"><svg class="pearl-icon" width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="2" fill="#0f3d2e"/><rect x="3" y="3" width="2" height="2" fill="#0f3d2e"/><rect x="11" y="3" width="2" height="2" fill="#0f3d2e"/><rect x="2" y="4" width="2" height="8" fill="#12503a"/><rect x="12" y="4" width="2" height="8" fill="#12503a"/><rect x="4" y="4" width="2" height="8" fill="#187a54"/><rect x="10" y="4" width="2" height="8" fill="#187a54"/><rect x="6" y="4" width="4" height="8" fill="#2fae78"/><rect x="7" y="5" width="2" height="2" fill="#9ff5d2"/><rect x="8" y="6" width="1" height="1" fill="#c8ffe9"/><rect x="3" y="12" width="2" height="2" fill="#0f3d2e"/><rect x="11" y="12" width="2" height="2" fill="#0f3d2e"/><rect x="4" y="13" width="8" height="1" fill="#0f3d2e"/><rect x="7" y="8" width="2" height="2" fill="#1d8f63"/></svg> <span>0</span></div>
       <div class="balance-pill">
         <img class="cur-icon" id="curIconTop" src="assets/items/coal.png" alt="">
         <span id="balanceTop">0</span>
@@ -107,7 +107,7 @@
     <div class="ref-card">
       <p class="ref-desc">Приглашай шахтёров в MineTap: друг получит <b>+500</b> на старте, а ты — <b>+1000</b> и бонусы за каждого!</p>
       <div class="friends-count" id="friendsCount">👥 Приглашено друзей: 0</div>
-      <div class="friends-count pearls-line" id="pearlsFriends">🟣 Эндер-пёрлы: 0</div>
+      <div class="friends-count pearls-line" id="pearlsFriends"><svg class="pearl-icon" width="12" height="12" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="2" fill="#0f3d2e"/><rect x="3" y="3" width="2" height="2" fill="#0f3d2e"/><rect x="11" y="3" width="2" height="2" fill="#0f3d2e"/><rect x="2" y="4" width="2" height="8" fill="#12503a"/><rect x="12" y="4" width="2" height="8" fill="#12503a"/><rect x="4" y="4" width="2" height="8" fill="#187a54"/><rect x="10" y="4" width="2" height="8" fill="#187a54"/><rect x="6" y="4" width="4" height="8" fill="#2fae78"/><rect x="7" y="5" width="2" height="2" fill="#9ff5d2"/><rect x="8" y="6" width="1" height="1" fill="#c8ffe9"/><rect x="3" y="12" width="2" height="2" fill="#0f3d2e"/><rect x="11" y="12" width="2" height="2" fill="#0f3d2e"/><rect x="4" y="13" width="8" height="1" fill="#0f3d2e"/><rect x="7" y="8" width="2" height="2" fill="#1d8f63"/></svg> Эндер-пёрлы: 0</div>
       <div class="ref-link" id="refLink">t.me/MineTapApp_bot?startapp=ref_…</div>
       <div class="ref-actions">
         <button class="btn btn-primary" id="btnCopyRef">📋 Скопировать ссылку</button>
@@ -170,7 +170,7 @@
     <p>Ваши кирки работали, пока вас не было.</p>
     <div class="offline-amount" id="offlineAmount">+0 💎</div>
     <div class="offline-time" id="offlineTime">0 мин</div>
-    <button class="btn btn-neon btn-block hidden" id="btnOfflineDouble" style="margin-bottom:10px">🟣 УДВОИТЬ ЗА 1 ЭНДЕР-ПЁРЛ</button>
+    <button class="btn btn-neon btn-block hidden" id="btnOfflineDouble" style="margin-bottom:10px"><svg class="pearl-icon" width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="2" fill="#0f3d2e"/><rect x="3" y="3" width="2" height="2" fill="#0f3d2e"/><rect x="11" y="3" width="2" height="2" fill="#0f3d2e"/><rect x="2" y="4" width="2" height="8" fill="#12503a"/><rect x="12" y="4" width="2" height="8" fill="#12503a"/><rect x="4" y="4" width="2" height="8" fill="#187a54"/><rect x="10" y="4" width="2" height="8" fill="#187a54"/><rect x="6" y="4" width="4" height="8" fill="#2fae78"/><rect x="7" y="5" width="2" height="2" fill="#9ff5d2"/><rect x="8" y="6" width="1" height="1" fill="#c8ffe9"/><rect x="3" y="12" width="2" height="2" fill="#0f3d2e"/><rect x="11" y="12" width="2" height="2" fill="#0f3d2e"/><rect x="4" y="13" width="8" height="1" fill="#0f3d2e"/><rect x="7" y="8" width="2" height="2" fill="#1d8f63"/></svg> УДВОИТЬ ЗА 1 ЭНДЕР-ПЁРЛ</button>
     <button class="btn btn-primary btn-block" id="btnOfflineOk">ЗАБРАТЬ</button>
   </div>
 </div>
@@ -221,9 +221,9 @@
   </div>
 </div>
 
-<script src="mechanics.js?v=16"></script>
-<script src="economy.js?v=16"></script>
-<script src="social.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="mechanics.js?v=17"></script>
+<script src="economy.js?v=17"></script>
+<script src="social.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

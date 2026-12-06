@@ -68,6 +68,9 @@
 
   // Цены кирок по тирам (руда). Тир 1 — стартовая деревянная.
   const PICKAXE_COSTS = { 2: 12000, 3: 120000, 4: 1200000, 5: 12000000, 6: 100000000 };
+  // Урон кирки по тиру — независим от руды
+  const PICKAXE_DMG = { 1: 1, 2: 4, 3: 15, 4: 55, 5: 210, 6: 800 };
+  const PICKAXE_NAMES = { 1: 'Деревянная', 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
 
   // ---------- Лиги руды (хардкорный ребаланс: порог баланса + тир кирки) ----------
   const LEAGUES = [
@@ -79,17 +82,32 @@
     { min: 250000000, name: 'Незеритовая лига', short: 'Незерит',   ore: 'assets/ores/ancient_debris.png',     item: 'assets/items/netherite_ingot.png', mined: 'Добыто незерита', click: 'Незерит за блок',  sec: 'Незерита в сек.',  pickTier: 6, pickName: 'Незеритовая', pickDmg: 800, pickMult: 6.5, blockHp: 25000, blockReward: 85000, px: ['#3a3f4a', '#585e6e', '#22262e', '#7a8296', '#1a1d24', '#4a5160'] },
   ];
 
-  // Лига открыта ТОЛЬКО при балансе >= порога И тире кирки >= требуемого
+  // Руда и кирка — НЕЗАВИСИМЫЕ прогрессии:
+  //  - oreTier: какая руда сейчас добывается. Открывается автоматически,
+  //    когда баланс >= порога лиги. Никогда не понижается (покупка кирки
+  //    не может «уронить» руду — баланс тратится, а тир остаётся).
+  //  - pickaxeTier: тир кирки, покупается за руду в Верстаке.
+  // Добывать руду тира N может только кирка тира >= N.
   function leagueIndexAt(v, pickTier) {
     v = Number(v) || 0;
-    pickTier = pickTier || 1;
+    pickTier = pickTier || 6; // при подсчёте доступной руды тир кирки не учитываем
     let idx = 0;
     for (let i = 0; i < LEAGUES.length; i++) {
       if (v >= LEAGUES[i].min && pickTier >= LEAGUES[i].pickTier) idx = i;
     }
     return idx;
   }
-  function leagueIndex() { return leagueIndexAt(state.balance, state.pickaxeTier || 1); }
+  // Максимальная руда, доступная по балансу прямо сейчас
+  function balanceOreTier() { return leagueIndexAt(state.balance, 6) + 1; }
+  // Текущая лига = открытая руда (state.oreTier), с автоподнятием по балансу
+  function leagueIndex() {
+    const byBalance = balanceOreTier();
+    if (byBalance > (state.oreTier || 1)) {
+      state.oreTier = byBalance;
+      state.block = null; // новый блок под новую руду
+    }
+    return Math.min(5, Math.max(0, (state.oreTier || 1) - 1));
+  }
   function leagueFromBalance(v, pickTier) { return LEAGUES[leagueIndexAt(v, pickTier)]; }
   function curLeague() { return LEAGUES[leagueIndex()]; }
   function curItem() { return '<img class="inline-icon" src="' + curLeague().item + '" alt="">'; }
@@ -133,7 +151,8 @@
     lastSeen: Date.now(),
     totalTaps: 0,
     // Mega update v16
-    pickaxeTier: 1,                    // тир кирки 1..6
+    pickaxeTier: 1,                    // тир кирки 1..6 (покупается за руду)
+    oreTier: 1,                        // открытая руда 1..6 (открывается по балансу, не откатывается)
     enchants: { luck: 0, blast: 0, magnet: 0 }, // зачарования за 🟣
     pearls: 0,                         // 🟣 Эндер-пёрлы
     netherStars: 0,                    // ⭐ Звёзды Нижнего мира (престиж)
@@ -311,9 +330,10 @@
     state.boosts[key] = Date.now() + minutes * 60000;
   }
 
-  function tapPower() { return curLeague().pickDmg; } // урон кирки текущей лиги
+  const MAX_ENERGY_REGEN = 5; // максимум 5 энергии/сек
+  function tapPower() { return PICKAXE_DMG[state.pickaxeTier || 1] || 1; } // урон кирки по её тиру
   function maxEnergy() { return 500 + upgradeLevel('maxEnergy') * 250; }
-  function regenPerSec() { return 1 + upgradeLevel('regen') * 2; }
+  function regenPerSec() { return Math.min(MAX_ENERGY_REGEN, 1 + upgradeLevel('regen') * 2); }
 
   function starMult() { return 1 + 0.5 * (state.netherStars || 0); }
   function squadMult() { return 1 + 0.05 * (state.squadLevel || 0); }
@@ -469,7 +489,7 @@
 
   // Колонки, появившиеся в mega-update — если их нет в БД, upsert упадёт,
   // тогда повторяем без них (как с photo_url).
-  const EXTRA_COLS = ['ender_pearls', 'nether_stars', 'pickaxe_tier', 'sharpness_level',
+  const EXTRA_COLS = ['ender_pearls', 'nether_stars', 'pickaxe_tier', 'ore_tier', 'sharpness_level',
     'enchants', 'owned_skins', 'squad_id', 'quest_progress', 'active_boosts'];
 
   function playerPayload() {
@@ -491,6 +511,7 @@
       ender_pearls: state.pearls || 0,
       nether_stars: state.netherStars || 0,
       pickaxe_tier: state.pickaxeTier || 1,
+      ore_tier: state.oreTier || 1,
       sharpness_level: upgradeLevel('sharpness'),
       enchants: state.enchants || {},
       owned_skins: state.ownedSkins || [],
@@ -592,6 +613,7 @@
       if (typeof data.ender_pearls === 'number') state.pearls = data.ender_pearls;
       if (typeof data.nether_stars === 'number') state.netherStars = data.nether_stars;
       if (typeof data.pickaxe_tier === 'number') state.pickaxeTier = Math.min(6, Math.max(1, data.pickaxe_tier));
+      if (typeof data.ore_tier === 'number') state.oreTier = Math.min(6, Math.max(1, data.ore_tier));
       if (data.enchants && typeof data.enchants === 'object') {
         state.enchants = Object.assign({ luck: 0, blast: 0, magnet: 0 }, state.enchants, data.enchants);
       }
@@ -634,6 +656,7 @@
           totalTaps: data.totalTaps || 0,
           daily: data.daily || { lastClaim: 0, streak: 0 },
           pickaxeTier: data.pickaxeTier || 1,
+          oreTier: data.oreTier || 1,
           enchants: data.enchants || { luck: 0, blast: 0, magnet: 0 },
           pearls: data.pearls || 0,
           netherStars: data.netherStars || 0,
@@ -688,8 +711,8 @@
     if (lgCache.name !== nameStr) { lgCache.name = nameStr; $('leagueName').textContent = nameStr; }
 
     const nextStr = next
-      ? ('до ' + next.short + ': ' + fmt(next.min - state.balance) + ' + ' + next.pickName + ' кирка')
-      : 'МАКС. ЛИГА';
+      ? ('до ' + next.short + ': ' + fmt(next.min - state.balance) + ' руды')
+      : 'МАКС. РУДА';
     if (lgCache.next !== nextStr) { lgCache.next = nextStr; $('leagueNext').textContent = nextStr; }
 
     const infoStr = L.click + ': ~' + fmt(manualReward()) + ' • ' + L.sec + ': +' + fmtRate(passivePerSec());
@@ -719,7 +742,7 @@
     $('energySub').textContent = 'Восстановление: +' + regenPerSec() + ' / сек';
     $('btnSound').textContent = soundOn ? '🔊' : '🔇';
     const pt = $('pearlsTop');
-    if (pt) pt.textContent = '🟣 ' + (state.pearls || 0);
+    if (pt) pt.innerHTML = pearlIcon(14) + ' <span>' + (state.pearls || 0) + '</span>';
     renderLeague();
   }
 
@@ -838,6 +861,7 @@
     if (state.energy > maxEnergy()) state.energy = maxEnergy();
     if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
     save();
+    dbUpsert(); // сразу пишем уровни в БД — чтобы F5 не откатывал покупку
     renderAll();
   }
 
@@ -847,19 +871,19 @@
     if (tier >= 6) {
       return '<div class="card"><div class="card-icon">⛏️</div><div class="card-info">' +
         '<div class="card-title">Незеритовая кирка</div>' +
-        '<div class="card-desc">Максимальный тир кирки — Незеритовая лига открыта!</div>' +
+        '<div class="card-desc">Максимальный тир — урон ' + PICKAXE_DMG[6] + ' за удар.</div>' +
         '<span class="card-level">MAX TIER</span></div></div>';
     }
     const nextTier = tier + 1;
     const cost = PICKAXE_COSTS[nextTier];
-    const names = { 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
-    const dmgs = { 2: 4, 3: 15, 4: 55, 5: 210, 6: 800 };
+    const names = PICKAXE_NAMES;
+    const dmgs = PICKAXE_DMG;
     const canBuy = state.balance >= cost;
     return '<div class="card pickaxe-card">' +
       '<div class="card-icon">⛏️</div>' +
       '<div class="card-info">' +
         '<div class="card-title">' + names[nextTier] + ' кирка</div>' +
-        '<div class="card-desc">Урон ' + dmgs[nextTier] + ' • открывает тир ' + nextTier + ' лиги</div>' +
+        '<div class="card-desc">Урон ' + dmgs[nextTier] + ' за удар • независима от руды</div>' +
         '<span class="card-level">ТЕКУЩИЙ ТИР: ' + tier + '/6</span>' +
       '</div>' +
       '<button class="btn buy-btn" id="btnBuyPickaxe" ' + (canBuy ? '' : 'disabled') + '>' + curItem() + ' ' + fmt(cost) + '</button>' +
@@ -882,14 +906,40 @@
     state.block = null; // новый блок под новую лигу
     if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
     save();
+    dbUpsert(); // тир кирки сразу в БД
     renderAll();
     showToast('⛏️ ' + (nextTier === 2 ? 'Каменная' : nextTier === 3 ? 'Железная' : nextTier === 4 ? 'Золотая' : nextTier === 5 ? 'Алмазная' : 'Незеритовая') + ' кирка куплена!');
+  }
+
+  // Секция «Руды»: какие блоки открыты по балансу (независимо от кирки)
+  function oresSectionHTML() {
+    let html = '<div class="section-title">⛏ РУДЫ (открываются по балансу)</div>';
+    for (let i = 0; i < LEAGUES.length; i++) {
+      const L = LEAGUES[i];
+      const unlocked = state.balance >= L.min;
+      const isCurrent = (state.oreTier || 1) === i + 1;
+      html += '<div class="card ore-row' + (isCurrent ? ' current' : '') + '">' +
+        '<img class="mc-item" src="' + L.ore + '" alt="">' +
+        '<div class="card-info">' +
+          '<div class="card-title">' + L.name + '</div>' +
+          '<div class="card-desc">' + (unlocked ? 'Открыта' : 'Нужно ' + fmt(L.min) + ' руды') +
+            ' • HP ' + L.blockHp + ' • ~' + fmt(L.blockReward * L.pickMult) + '/слом</div>' +
+        '</div>' +
+        '<span class="card-level">' + (isCurrent ? 'ДОБЫВАЕТСЯ' : unlocked ? '✓' : '🔒') + '</span>' +
+      '</div>';
+    }
+    return html;
   }
 
   function renderUpgrades() {
     const list = $('upgradesList');
     if (!list) return;
     list.innerHTML = '';
+
+    // 0) Секция руд (прогрессия по балансу)
+    const oresWrap = document.createElement('div');
+    oresWrap.innerHTML = oresSectionHTML();
+    while (oresWrap.firstChild) list.appendChild(oresWrap.firstChild);
 
     // 1) Кирка
     const pickWrap = document.createElement('div');
@@ -902,7 +952,10 @@
     for (const def of UPGRADES) {
       const lvl = upgradeLevel(def.id);
       const cost = upgradeCost(def);
-      const maxed = lvl >= def.max;
+      // Регенерация: жёсткий кап 5/сек — дальше кнопка блокируется
+      const regenMaxed = def.id === 'regen' && regenPerSec() >= MAX_ENERGY_REGEN;
+      const maxed = lvl >= def.max || regenMaxed;
+      const maxLabel = regenMaxed ? 'МАКС. (5/сек)' : 'MAX';
       const canBuy = !maxed && state.balance >= cost;
 
       const card = document.createElement('div');
@@ -912,10 +965,10 @@
         '<div class="card-info">' +
           '<div class="card-title">' + def.title + '</div>' +
           '<div class="card-desc">' + upgradeDesc(def, lvl) + '</div>' +
-          '<span class="card-level">УР. ' + lvl + (maxed ? ' • MAX' : '') + '</span>' +
+          '<span class="card-level">УР. ' + lvl + (maxed ? ' • ' + maxLabel : '') + '</span>' +
         '</div>' +
         '<button class="btn buy-btn" ' + (maxed ? 'disabled' : '') + '>' +
-          (maxed ? 'MAX' : curItem() + ' ' + fmt(cost)) +
+          (maxed ? maxLabel : curItem() + ' ' + fmt(cost)) +
         '</button>';
 
       const btn = card.querySelector('.buy-btn');
@@ -1077,7 +1130,7 @@
     $('refLink').textContent = 'https://t.me/' + BOT_USERNAME + '?startapp=ref_' + tgId;
     $('friendsCount').textContent = '👥 Приглашено друзей: ' + (state.referrals || 0);
     const pl = $('pearlsFriends');
-    if (pl) pl.textContent = '🟣 Эндер-пёрлы: ' + (state.pearls || 0);
+    if (pl) pl.innerHTML = pearlIcon(12) + ' Эндер-пёрлы: ' + (state.pearls || 0);
     refreshReferrals();
     loadLeaderboard();
     if (window.MineTapSocial && window.MineTapSocial.renderFriendsExtra) {
@@ -1503,21 +1556,44 @@
     if (info && info.rainbow) q.rainbow++;
   }
 
+  // Пиксельная SVG-иконка Эндер-пёрла (замена эмодзи 🟣)
+  function pearlIcon(size) {
+    const s = size || 14;
+    return '<svg class="pearl-icon" width="' + s + '" height="' + s + '" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="4" y="2" width="8" height="2" fill="#0f3d2e"/>' +
+      '<rect x="3" y="3" width="2" height="2" fill="#0f3d2e"/>' +
+      '<rect x="11" y="3" width="2" height="2" fill="#0f3d2e"/>' +
+      '<rect x="2" y="4" width="2" height="8" fill="#12503a"/>' +
+      '<rect x="12" y="4" width="2" height="8" fill="#12503a"/>' +
+      '<rect x="4" y="4" width="2" height="8" fill="#187a54"/>' +
+      '<rect x="10" y="4" width="2" height="8" fill="#187a54"/>' +
+      '<rect x="6" y="4" width="4" height="8" fill="#2fae78"/>' +
+      '<rect x="7" y="5" width="2" height="2" fill="#9ff5d2"/>' +
+      '<rect x="8" y="6" width="1" height="1" fill="#c8ffe9"/>' +
+      '<rect x="3" y="12" width="2" height="2" fill="#0f3d2e"/>' +
+      '<rect x="11" y="12" width="2" height="2" fill="#0f3d2e"/>' +
+      '<rect x="4" y="13" width="8" height="1" fill="#0f3d2e"/>' +
+      '<rect x="7" y="8" width="2" height="2" fill="#1d8f63"/>' +
+      '</svg>';
+  }
+
   // ---------- Общий контекст для модулей (mechanics/economy/social) ----------
   window.MineTap = {
-    state, $, fmt, LEAGUES, UPGRADES, PICKAXE_COSTS,
+    state, $, fmt, LEAGUES, UPGRADES, PICKAXE_COSTS, PICKAXE_DMG, PICKAXE_NAMES,
     leagueIndex, leagueFromBalance, curLeague, curItem,
     league: curLeague, // алиас для mechanics.js
     getBoosts, applyBoost, earnOre, spendEnergy, spendBalance, adoptServerBalance,
-    showToast, save, renderAll, renderHeader, renderEnergy, renderLeague,
+    showToast, save, dbUpsert, renderAll, renderHeader, renderEnergy, renderLeague,
     renderUpgrades, renderTasks, renderFriends,
     logLocalTx, escapeHtml, todayKey, dailyInfo,
     upgradeLevel, upgradeCost, maxEnergy, regenPerSec, passivePerSec, passivePerHour, manualReward, starMult, squadMult,
+    tapPower, MAX_ENERGY_REGEN,
     onBlockBroken, ensureQuestsDay, refreshReferrals,
     sb, get tgId() { return tgId; }, playerName,
     SUPABASE_URL, SUPABASE_ANON_KEY, BOT_USERNAME,
     haptic: (type) => { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(type || 'light'); },
     itemIcon: () => curItem(),
+    pearlIcon: pearlIcon,
   };
 
   load();

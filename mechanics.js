@@ -12,10 +12,6 @@ window.MineTapMechanics = (function () {
   let ctx = null;
   const $ = (id) => document.getElementById(id);
 
-  // ---------- Тиры кирок (цвет бойка; урон берётся из лиги) ----------
-  const PICK_COLORS = { 1: '#a0714f', 2: '#8f8f8f', 3: '#d8d8d8', 4: '#ffd166', 5: '#5ff5ff', 6: '#7b5cff' };
-  const PICK_NAMES = { 1: 'Деревянная', 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
-
   // ---------- Радужная руда ----------
   const RAINBOW_MIN_MS = 180000;   // 3 минуты
   const RAINBOW_MAX_MS = 300000;   // 5 минут
@@ -31,28 +27,55 @@ window.MineTapMechanics = (function () {
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  // ---------- Пиксельная кирка (SVG) ----------
+  // ---------- Пиксельная кирка (16×16, палитра по тиру — как в Minecraft) ----------
+  // head: базовый цвет бойка; shade/dark/light — производные для объёма
+  const PICK_TIER_COLORS = {
+    1: { head: '#a0714f', light: '#c99a6b', dark: '#7a4a21', tip: '#8a5a2b' }, // дерево
+    2: { head: '#9a9a9a', light: '#c8c8c8', dark: '#6e6e6e', tip: '#8f8f8f' }, // камень
+    3: { head: '#d8d8d8', light: '#f4f4f4', dark: '#a8a8a8', tip: '#c0c0c0' }, // железо
+    4: { head: '#f0c53a', light: '#ffe58a', dark: '#c8951f', tip: '#d4a017' }, // золото
+    5: { head: '#3fd4e0', light: '#8ff4fa', dark: '#1e9aa8', tip: '#2bb8c4' }, // алмаз
+    6: { head: '#8a5cff', light: '#c4aaff', dark: '#5a2fd4', tip: '#6e3fd8' }, // незерит
+  };
   function pickaxeSVG(tier, skin) {
-    let head = PICK_COLORS[tier] || PICK_COLORS[1];
-    if (skin === 'obsidian_pick') head = '#3b2a63';
-    else if (skin === 'emerald_vein') head = '#2ecc71';
-    const dark = 'rgba(0,0,0,.35)';
+    const c = PICK_TIER_COLORS[tier] || PICK_TIER_COLORS[1];
+    const head = skin === 'obsidian_pick' ? '#3b2a63' : skin === 'emerald_vein' ? '#2ecc71'
+      : c.head;
+    const light = skin ? head : c.light;
+    const dark = 'rgba(0,0,0,.38)';
+    // Диагональная кирка: рукоять из тёмных/светлых пикселей дерева,
+    // изогнутый боёк с бликами — сетка 16x16, viewBox 0 0 16 16
     return '<svg viewBox="0 0 16 16" class="pick-svg" shape-rendering="crispEdges" aria-hidden="true">' +
-      // боёк кирки
-      '<rect x="1" y="1" width="14" height="2" fill="' + head + '"/>' +
-      '<rect x="0" y="3" width="2" height="2" fill="' + head + '"/>' +
-      '<rect x="14" y="3" width="2" height="2" fill="' + head + '"/>' +
-      '<rect x="2" y="3" width="2" height="1" fill="' + dark + '"/>' +
-      '<rect x="12" y="3" width="2" height="1" fill="' + dark + '"/>' +
-      '<rect x="3" y="4" width="2" height="2" fill="' + head + '"/>' +
-      '<rect x="11" y="4" width="2" height="2" fill="' + head + '"/>' +
-      '<rect x="7" y="4" width="2" height="2" fill="' + head + '"/>' +
-      '<rect x="7" y="6" width="2" height="2" fill="#7a4a21"/>' +
-      '<rect x="7" y="8" width="2" height="2" fill="#8a5a2b"/>' +
-      '<rect x="6" y="10" width="2" height="2" fill="#7a4a21"/>' +
-      '<rect x="6" y="12" width="2" height="2" fill="#8a5a2b"/>' +
-      '<rect x="5" y="14" width="2" height="2" fill="#7a4a21"/>' +
-    '</svg>';
+      // боёк (загнутый к правому верхнему углу)
+      '<rect x="0" y="0" width="2" height="2" fill="' + dark + '"/>' +
+      '<rect x="2" y="0" width="6" height="2" fill="' + head + '"/>' +
+      '<rect x="8" y="0" width="4" height="2" fill="' + light + '"/>' +
+      '<rect x="12" y="0" width="2" height="2" fill="' + dark + '"/>' +
+      '<rect x="13" y="1" width="1" height="2" fill="' + head + '"/>' +
+      '<rect x="0" y="1" width="2" height="1" fill="' + head + '"/>' +
+      '<rect x="2" y="1" width="10" height="2" fill="' + head + '"/>' +
+      '<rect x="3" y="2" width="8" height="1" fill="' + light + '"/>' +
+      '<rect x="11" y="2" width="3" height="1" fill="' + light + '"/>' +
+      '<rect x="14" y="2" width="1" height="2" fill="' + head + '"/>' +
+      '<rect x="0" y="2" width="1" height="1" fill="' + head + '"/>' +
+      // основание бойка
+      '<rect x="1" y="3" width="3" height="2" fill="' + dark + '"/>' +
+      '<rect x="2" y="3" width="1" height="2" fill="' + c.tip + '"/>' +
+      // рукоять (диагональ вниз-влево)
+      '<rect x="3" y="4" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="4" y="5" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="5" y="6" width="2" height="2" fill="' + (tier % 2 ? '#8a5a2b' : c.tip) + '"/>' +
+      '<rect x="6" y="7" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="5" y="8" width="2" height="2" fill="' + (tier % 2 ? c.tip : '#8a5a2b') + '"/>' +
+      '<rect x="4" y="9" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="3" y="10" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="2" y="11" width="2" height="2" fill="' + (tier % 2 ? '#8a5a2b' : c.tip) + '"/>' +
+      '<rect x="1" y="12" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="0" y="13" width="2" height="2" fill="' + c.tip + '"/>' +
+      '<rect x="1" y="14" width="2" height="2" fill="' + dark + '"/>' +
+      // блик на рукояти
+      '<rect x="4" y="6" width="1" height="1" fill="rgba(255,255,255,.25)"/>' +
+      '</svg>';
   }
 
   function pickSkin() {
@@ -64,10 +87,11 @@ window.MineTapMechanics = (function () {
     return null;
   }
 
-  // ---------- Трещины (4 стадии, генерируем SVG-data-uri) ----------
+  // ---------- Трещины (10 стадий destroy_stage_0..9, генерируем SVG-data-uri) ----------
+  const CRACK_LINES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 14]; // stage 0..12 -> число трещин
   function crackURI(stage) {
     let parts = '';
-    const lines = [0, 3, 5, 8][stage] || 0;
+    const lines = CRACK_LINES[Math.min(stage, CRACK_LINES.length - 1)] || 0;
     for (let i = 0; i < lines; i++) {
       const x1 = 8 + ((i * 37 + stage * 13) % 84);
       const y1 = 6 + ((i * 53 + stage * 7) % 88);
@@ -76,8 +100,8 @@ window.MineTapMechanics = (function () {
       const x3 = x2 + ((i * 17) % 24 - 12);
       const y3 = y2 + ((i * 19) % 24 - 12);
       const pts = x1 + ',' + y1 + ' ' + x2 + ',' + y2 + ' ' + x3 + ',' + y3;
-      parts += '<polyline points="' + pts + '" fill="none" stroke="rgba(0,0,0,.65)" stroke-width="3" stroke-linejoin="round"/>';
-      parts += '<polyline points="' + pts + '" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.2" stroke-linejoin="round" transform="translate(1.5,1.5)"/>';
+      parts += '<polyline points="' + pts + '" fill="none" stroke="rgba(0,0,0,.7)" stroke-width="3" stroke-linejoin="round"/>';
+      parts += '<polyline points="' + pts + '" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.2" stroke-linejoin="round" transform="translate(1.5,1.5)"/>';
     }
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' + parts + '</svg>';
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
@@ -114,13 +138,20 @@ window.MineTapMechanics = (function () {
     return 1 - Math.max(0, b.hp) / b.maxHp;
   }
 
+  // 10 стадий разрушения: 0 (целый) -> 9 (на грани слома), как destroy_stage в Minecraft
   function crackStage() {
     const p = damagePct();
-    if (p >= 0.95) return 4;
-    if (p >= 0.75) return 3;
-    if (p >= 0.5) return 2;
-    if (p >= 0.25) return 1;
-    return 0;
+    if (p <= 0) return 0;
+    if (p >= 0.95) return 9;
+    if (p >= 0.85) return 8;
+    if (p >= 0.75) return 7;
+    if (p >= 0.65) return 6;
+    if (p >= 0.55) return 5;
+    if (p >= 0.45) return 4;
+    if (p >= 0.35) return 3;
+    if (p >= 0.25) return 2;
+    if (p >= 0.15) return 1;
+    return 1;
   }
 
   function updateCracks(forceStage) {
@@ -139,12 +170,18 @@ window.MineTapMechanics = (function () {
   }
 
   // ---------- Урон и награда ----------
+  // Базовый урон кирки по её тиру (независим от руды)
+  function pickDmg() {
+    const tier = ctx.state.pickaxeTier || 1;
+    return (ctx.PICKAXE_DMG && ctx.PICKAXE_DMG[tier]) || ctx.tapPower() || 1;
+  }
+
   function hitDamage(L) {
     const st = ctx.state;
     const sharp = 1 + 0.2 * ((st.upgrades && st.upgrades.sharpness) || 0);
     const beacon = 1 + 0.2 * ((st.upgrades && st.upgrades.beacon) || 0);
     const boosts = ctx.getBoosts ? ctx.getBoosts() : {};
-    let dmg = L.pickDmg * sharp * beacon;
+    let dmg = pickDmg() * sharp * beacon;
     if (boosts.power) dmg *= 2;
     if (rainbow.active) dmg *= 1.5;
     const blast = (st.enchants && st.enchants.blast) || 0;
@@ -199,23 +236,41 @@ window.MineTapMechanics = (function () {
     setTimeout(() => el.remove(), 950);
   }
 
-  function spawnPixels(x, y, rainbowMode) {
+  // Пиксельные осколки с гравитацией (Web Animations API: разлёт + падение вниз)
+  function spawnPixels(x, y, rainbowMode, count, burst) {
     const colors = ctx.league().px;
-    for (let i = 0; i < 12; i++) {
+    const n = count || 12;
+    for (let i = 0; i < n; i++) {
       const p = document.createElement('div');
       p.className = 'pxp';
       const angle = Math.random() * Math.PI * 2;
-      const dist = 35 + Math.random() * 70;
+      const speed = (burst ? 3.2 : 2.2) + Math.random() * (burst ? 3.4 : 2.2); // px/ms
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed - (burst ? 5.5 : 4); // начальный бросок вверх
+      const size = burst ? 5 + Math.floor(Math.random() * 5) : 4 + Math.floor(Math.random() * 3);
       p.style.left = x + 'px';
       p.style.top = y + 'px';
-      p.style.width = p.style.height = (4 + Math.floor(Math.random() * 3)) + 'px';
+      p.style.width = p.style.height = size + 'px';
       p.style.background = rainbowMode
         ? 'hsl(' + Math.floor(Math.random() * 360) + ',100%,60%)'
         : colors[Math.floor(Math.random() * colors.length)];
-      p.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
-      p.style.setProperty('--dy', (Math.sin(angle) * dist - 40) + 'px');
       document.body.appendChild(p);
-      setTimeout(() => p.remove(), 600);
+      // Траектория: горизонталь равномерно, вертикаль с гравитацией ~0.0035 px/ms^2
+      const dur = burst ? 750 : 600;
+      const frames = [];
+      const steps = 7;
+      for (let s = 0; s <= steps; s++) {
+        const t = dur * s / steps;
+        const gx = x + vx * t;
+        const gy = y + vy * t + 0.0018 * t * t; // g ≈ 3.6 px/ms^2 в пересчёте
+        frames.push({ transform: 'translate(' + (gx - x) + 'px,' + (gy - y) + 'px) scale(' + (1 - s / steps * 0.5) + ')', opacity: s === steps ? 0 : 1 });
+      }
+      if (p.animate) {
+        p.animate(frames, { duration: dur, easing: 'linear' }).onfinish = () => p.remove();
+      } else {
+        p.style.animation = 'pxpFly .6s steps(6) forwards';
+        setTimeout(() => p.remove(), 650);
+      }
     }
   }
 
@@ -250,7 +305,7 @@ window.MineTapMechanics = (function () {
     hitCount++;
 
     const dmg = hitDamage(L);
-    const wasCrit = dmg > L.pickDmg;
+    const wasCrit = dmg > pickDmg();
     block.hp -= dmg;
 
     swingPickaxe();
@@ -283,14 +338,20 @@ window.MineTapMechanics = (function () {
     const mag = (st.enchants && st.enchants.magnet) || 0;
     if (mag > 0 && ctx.leagueIndex() >= 4 && Math.random() < 0.005 * mag) {
       st.pearls = (st.pearls || 0) + 1;
-      ctx.showToast('🟣 Выбит Эндер-пёрл из руды!');
-      if (els.pearlsTop) els.pearlsTop.textContent = '🟣 ' + st.pearls;
+      ctx.showToast('Выбит Эндер-пёрл из руды!');
+      if (els.pearlsTop && ctx.pearlIcon) els.pearlsTop.innerHTML = ctx.pearlIcon(14) + ' <span>' + st.pearls + '</span>';
     }
 
     // Квестовые счётчики
     if (ctx.onBlockBroken) ctx.onBlockBroken({ rainbow: rainbow.active });
 
     ctx.earnOre(reward);
+    // Финальный взрыв: много осколков текстуры блока + всплывающая награда
+    spawnPixels(x, y, rainbow.active, 26, true);
+    if (els.oreBlock) {
+      const r = els.oreBlock.getBoundingClientRect();
+      spawnPixels(r.left + r.width / 2, r.top + r.height / 2, rainbow.active, 18, true);
+    }
     spawnFloat(x, y - 20, '+' + ctx.fmt(reward) + ' ' + ctx.itemIcon(), 'gain');
     if (ctx.haptic) ctx.haptic('success');
 
@@ -431,6 +492,7 @@ window.MineTapMechanics = (function () {
 
     els.oreBlock = oreBlock;
     els.oreImg = oreImg;
+    els.pearlsTop = $('pearlsTop');
 
     // HP-бар под блоком
     const hp = document.createElement('div');
