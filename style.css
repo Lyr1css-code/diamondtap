@@ -799,6 +799,7 @@ body::before {
   pointer-events: none !important;
 }
 .pick-svg { width: 100%; height: 100%; display: block; transform-origin: 65% 82%; }
+.pick-img { image-rendering: pixelated; object-fit: contain; }
 .pickaxe.swing .pick-svg { animation: pickSwing 0.14s ease-out; }
 .pickaxe.deny .pick-svg { animation: pickDeny 0.3s ease-out; }
 @keyframes pickSwing {

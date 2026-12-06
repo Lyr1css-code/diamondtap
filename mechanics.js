@@ -27,54 +27,21 @@ window.MineTapMechanics = (function () {
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  // ---------- Кирка: пиксельная 16×16 SVG (shape-rendering=c crispEdges), тир -> цвет бойка ----------
-  // light = блик по верхнему краю, main = основной, dark = тёмная обводка/низ
-  const PICK_HEAD = {
-    1: { light: '#B28E33', main: '#896727', dark: '#684E1E' }, // Деревянная
-    2: { light: '#B8B8B8', main: '#9A9A9A', dark: '#6E6E6E' }, // Каменная
-    3: { light: '#FFFFFF', main: '#D8D8D8', dark: '#8E8E8E' }, // Железная
-    4: { light: '#FDF55F', main: '#FCEE4B', dark: '#B28E11' }, // Золотая
-    5: { light: '#7CF3E6', main: '#33EBCB', dark: '#1AA394' }, // Алмазная
-    6: { light: '#655A5D', main: '#443A3B', dark: '#272122' }, // Незеритовая
+  // ---------- Кирка: аутентичные текстуры предметов Minecraft 1.20.4 ----------
+  const PICK_TEX = {
+    1: 'wooden', 2: 'stone', 3: 'iron',
+    4: 'golden', 5: 'diamond', 6: 'netherite',
   };
   const PICK_NAMES = { 1: 'Деревянная', 2: 'Каменная', 3: 'Железная', 4: 'Золотая', 5: 'Алмазная', 6: 'Незеритовая' };
-  // Деревянная рукоять — всегда коричневая (как в Minecraft)
-  const HANDLE_DARK = '#493615';
-  const HANDLE_MID  = '#684E1E';
-  const HANDLE_LIGHT= '#896727';
 
   function pickaxeSVG(tier, skin) {
-    const c = PICK_HEAD[tier] || PICK_HEAD[1];
-    const light = skin === 'obsidian_pick' ? '#5a3d8f' : skin === 'emerald_vein' ? '#7dff8a' : c.light;
-    const main  = skin === 'obsidian_pick' ? '#3b2a63' : skin === 'emerald_vein' ? '#2ecc71' : c.main;
-    const dark  = skin ? 'rgba(0,0,0,.45)' : c.dark;
-    // Сетка 16×16: изогнутый боёк вверху справа, диагональная рукоять вниз-влево
-    return '<svg viewBox="0 0 16 16" class="pick-svg" shape-rendering="crispEdges" aria-hidden="true">' +
-      // --- БОЁК (светлый верх, основной, тёмные концы/низ) ---
-      '<rect x="4" y="0" width="8" height="1" fill="' + light + '"/>' +
-      '<rect x="3" y="1" width="10" height="2" fill="' + main + '"/>' +
-      '<rect x="3" y="1" width="2" height="1" fill="' + dark + '"/>' +
-      '<rect x="11" y="1" width="2" height="1" fill="' + dark + '"/>' +
-      '<rect x="2" y="3" width="2" height="2" fill="' + dark + '"/>' +
-      '<rect x="4" y="3" width="8" height="1" fill="' + main + '"/>' +
-      '<rect x="12" y="3" width="2" height="2" fill="' + dark + '"/>' +
-      '<rect x="3" y="4" width="1" height="1" fill="' + dark + '"/>' +
-      '<rect x="12" y="4" width="1" height="1" fill="' + dark + '"/>' +
-      // --- РУКОЯТЬ (диагональ, 3 оттенка дерева) ---
-      '<rect x="6" y="4" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="7" y="4" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
-      '<rect x="5" y="6" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
-      '<rect x="6" y="6" width="1" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="4" y="8" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="5" y="8" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
-      '<rect x="3" y="10" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
-      '<rect x="4" y="10" width="1" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="2" y="12" width="2" height="2" fill="' + HANDLE_MID + '"/>' +
-      '<rect x="3" y="12" width="1" height="2" fill="' + HANDLE_LIGHT + '"/>' +
-      '<rect x="1" y="14" width="2" height="2" fill="' + HANDLE_DARK + '"/>' +
-      // наконечник рукояти
-      '<rect x="1" y="15" width="1" height="1" fill="' + HANDLE_DARK + '"/>' +
-      '</svg>';
+    const tex = PICK_TEX[tier] || PICK_TEX[1];
+    // Скины-лимитки: цветовой фильтр поверх базовой текстуры тира
+    let filter = '';
+    if (skin === 'obsidian_pick') filter = ' hue-rotate(250deg) saturate(1.6) brightness(0.75)';
+    else if (skin === 'emerald_vein') filter = ' hue-rotate(90deg) saturate(1.8) brightness(1.1)';
+    return '<img class="pick-svg pick-img" src="assets/pickaxes/' + tex + '.png" alt="" ' +
+      'style="image-rendering:pixelated' + (filter ? ';filter:' + filter + '"' : '"') + ' draggable="false">';
   }
 
   function pickSkin() {
