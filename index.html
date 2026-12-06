@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -26,6 +26,7 @@
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
+      <div class="balance-pill pearl-pill" id="pearlsTop" title="Эндер-пёрлы">🟣 0</div>
       <div class="balance-pill">
         <img class="cur-icon" id="curIconTop" src="assets/items/coal.png" alt="">
         <span id="balanceTop">0</span>
@@ -78,12 +79,20 @@
       </div>
       <div class="energy-sub" id="energySub">Восстановление: +1 / сек</div>
     </div>
+
+    <button class="btn btn-neon btn-block boss-open-btn" id="btnBossOpen">⚔️ ОБСИДИАНОВЫЙ МОНОЛИТ — БОСС-РЕЙД</button>
   </section>
 
   <!-- ЭКРАН: ВЕРСТАК -->
   <section class="screen" id="screen-upgrades">
     <h2 class="screen-title">ВЕРСТАК</h2>
     <div class="cards" id="upgradesList"></div>
+  </section>
+
+  <!-- ЭКРАН: РЫНОК -->
+  <section class="screen" id="screen-market">
+    <h2 class="screen-title">📦 РЫНОК И КЕЙСЫ</h2>
+    <div class="cards" id="marketList"></div>
   </section>
 
   <!-- ЭКРАН: КВЕСТЫ -->
@@ -98,19 +107,27 @@
     <div class="ref-card">
       <p class="ref-desc">Приглашай шахтёров в MineTap: друг получит <b>+500</b> на старте, а ты — <b>+1000</b> и бонусы за каждого!</p>
       <div class="friends-count" id="friendsCount">👥 Приглашено друзей: 0</div>
+      <div class="friends-count pearls-line" id="pearlsFriends">🟣 Эндер-пёрлы: 0</div>
       <div class="ref-link" id="refLink">t.me/MineTapApp_bot?startapp=ref_…</div>
       <div class="ref-actions">
         <button class="btn btn-primary" id="btnCopyRef">📋 Скопировать ссылку</button>
         <button class="btn btn-neon" id="btnInvite">✈️ Поделиться в Telegram</button>
       </div>
+      <button class="btn buy-btn btn-block" id="btnRefreshRefs" style="margin-top:10px">🔄 Проверить рефералов</button>
     </div>
 
     <div class="ref-card">
       <p class="ref-desc">💸 <b>Перевод шахтёру</b> — отправь ресурсы другу по @username</p>
+      <p class="ref-desc fee-note">⚠️ Комиссия шахты/биржи: <b>3%</b> — она сжигается для стабильности будущей биржи</p>
       <input class="tx-input" id="transferUser" type="text" placeholder="@username" autocomplete="off" autocapitalize="off">
       <input class="tx-input" id="transferAmount" type="number" placeholder="Сумма" inputmode="numeric" min="1">
       <button class="btn btn-neon btn-block" id="btnTransfer" style="margin-top:10px">📤 ОТПРАВИТЬ</button>
     </div>
+
+    <div id="squadBox"></div>
+
+    <h3 class="sub-title">Твои приглашённые</h3>
+    <div class="cards" id="invitedList"></div>
 
     <h3 class="sub-title">Награды за друзей</h3>
     <div class="cards" id="inviteList"></div>
@@ -129,6 +146,9 @@
     </button>
     <button class="nav-btn" data-screen="upgrades">
       <span class="nav-icon">🔨</span><span>ВЕРСТАК</span>
+    </button>
+    <button class="nav-btn" data-screen="market">
+      <span class="nav-icon">📦</span><span>РЫНОК</span>
     </button>
     <button class="nav-btn" id="navHistory">
       <span class="nav-icon">📒</span><span>ИСТОРИЯ</span>
@@ -150,7 +170,27 @@
     <p>Ваши кирки работали, пока вас не было.</p>
     <div class="offline-amount" id="offlineAmount">+0 💎</div>
     <div class="offline-time" id="offlineTime">0 мин</div>
+    <button class="btn btn-neon btn-block hidden" id="btnOfflineDouble" style="margin-bottom:10px">🟣 УДВОИТЬ ЗА 1 ЭНДЕР-ПЁРЛ</button>
     <button class="btn btn-primary btn-block" id="btnOfflineOk">ЗАБРАТЬ</button>
+  </div>
+</div>
+
+<!-- Модалка босс-рейда -->
+<div class="modal hidden" id="bossModal">
+  <div class="modal-card">
+    <h3>⚔️ ОБСИДИАНОВЫЙ МОНОЛИТ</h3>
+    <p>Дневной босс шахтёров. Наноси удары киркой — Топ-3 по урону делят <b>25 000 000</b> руды!</p>
+    <div class="xp-bar boss-hp-bar">
+      <div class="xp-fill boss-hp-fill" id="bossHpFill"></div>
+    </div>
+    <div class="boss-hp-text" id="bossHpText">10 000 000 / 10 000 000 HP</div>
+    <div class="boss-stats">
+      <span id="bossMyDamage">Твой урон: 0</span>
+      <span id="bossHitDmg">Урон кирки: 1</span>
+    </div>
+    <div class="boss-top" id="bossTop"></div>
+    <button class="btn btn-primary btn-block" id="btnBossHit" style="margin-top:12px">⚒️ НАНЕСТИ УДАР</button>
+    <button class="btn btn-neon btn-block" id="btnBossClose" style="margin-top:10px">ЗАКРЫТЬ</button>
   </div>
 </div>
 
@@ -181,6 +221,9 @@
   </div>
 </div>
 
-<script src="app.js?v=13"></script>
+<script src="mechanics.js?v=16"></script>
+<script src="economy.js?v=16"></script>
+<script src="social.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
