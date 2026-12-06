@@ -70,7 +70,7 @@ window.MineTapSocial = (function () {
     if (!ctx.sb || ctx.tgId == null) return null;
     try {
       const { data, error } = await ctx.sb.rpc('get_squad_info', { p_user_id: ctx.tgId });
-      if (!error && data) { squadInfo = data; return data; }
+      if (!error && data) { squadInfo = data; ctx.state.squadLevel = data.level || 1; return data; }
     } catch (e) { /* RPC может отсутствовать */ }
     // Фолбэк: ищем сквад по squad_id игрока
     try {

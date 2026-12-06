@@ -139,6 +139,7 @@
     netherStars: 0,                    // ⭐ Звёзды Нижнего мира (престиж)
     ownedSkins: [],                    // лимитированные скины [{slug, serial}]
     squadId: null,
+    squadLevel: 0,                     // уровень сквада → +5%/ур. к доходу
     quests: { day: '', blocks: 0, rainbow: 0, transfers: 0, claimed: {} },
     boosts: { powerUntil: 0, speedUntil: 0, allUntil: 0, rainbowBlocks: 0 },
     block: null,                       // {hp,maxHp,leagueIdx} — текущее ломаемое
@@ -315,6 +316,7 @@
   function regenPerSec() { return 1 + upgradeLevel('regen') * 2; }
 
   function starMult() { return 1 + 0.5 * (state.netherStars || 0); }
+  function squadMult() { return 1 + 0.05 * (state.squadLevel || 0); }
 
   function passivePerSec() {
     let sum = 0;
@@ -324,7 +326,7 @@
     const boosts = getBoosts();
     if (boosts.speed) sum *= 2;
     if (boosts.all) sum *= 3;
-    return sum * starMult();
+    return sum * starMult() * squadMult();
   }
   function passivePerHour() { return passivePerSec() * 3600; }
 
@@ -333,7 +335,7 @@
     const L = curLeague();
     let r = L.blockReward * L.pickMult;
     r *= 1 + 0.2 * upgradeLevel('beacon');
-    r *= starMult();
+    r *= starMult() * squadMult();
     return Math.floor(r);
   }
 
@@ -1510,7 +1512,7 @@
     showToast, save, renderAll, renderHeader, renderEnergy, renderLeague,
     renderUpgrades, renderTasks, renderFriends,
     logLocalTx, escapeHtml, todayKey, dailyInfo,
-    upgradeLevel, upgradeCost, maxEnergy, regenPerSec, passivePerSec, passivePerHour, manualReward, starMult,
+    upgradeLevel, upgradeCost, maxEnergy, regenPerSec, passivePerSec, passivePerHour, manualReward, starMult, squadMult,
     onBlockBroken, ensureQuestsDay, refreshReferrals,
     sb, get tgId() { return tgId; }, playerName,
     SUPABASE_URL, SUPABASE_ANON_KEY, BOT_USERNAME,

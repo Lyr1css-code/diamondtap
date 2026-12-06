@@ -158,6 +158,7 @@ window.MineTapMechanics = (function () {
     let r = L.blockReward * L.pickMult;
     r *= 1 + 0.2 * (up.beacon || 0);          // Маяк: +20% ручной добычи за уровень
     r *= 1 + 0.5 * (st.netherStars || 0);     // ⭐ Звёзды Нижнего мира: +50% ко всему доходу
+    if (ctx.squadMult) r *= ctx.squadMult();  // 🛡️ Сквад: +5%/ур. к добыче
     const boosts = ctx.getBoosts ? ctx.getBoosts() : {};
     if (boosts.all) r *= 3;                   // Мега-буст x3
     if (rainbow.active) r *= 3;               // Радужная руда x3
